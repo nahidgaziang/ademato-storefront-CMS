@@ -1,0 +1,49 @@
+import { postgresAdapter } from "@payloadcms/db-postgres"
+import { lexicalEditor, FixedToolbarFeature, HeadingFeature } from "@payloadcms/richtext-lexical"
+import { buildConfig } from "payload"
+import { users } from "./collections/users"
+import { posts } from "./collections/posts"
+
+const secret = process.env.PAYLOAD_SECRET
+const database = process.env.DATABASE_URL
+if (!secret || secret.trim().length < 32)
+  throw new Error("Set PAYLOAD_SECRET to at least 32 random characters")
+if (!database) throw new Error("Set DATABASE_URL to the editorial PostgreSQL database")
+const origin = new URL(process.env.CMS_ORIGIN || "http://localhost:3001")
+if (
+  origin.protocol !== "https:" &&
+  !(origin.protocol === "http:" && ["localhost", "127.0.0.1"].includes(origin.hostname))
+) {
+  throw new Error("Use HTTPS for non-local CMS_ORIGIN")
+}
+
+export default buildConfig({
+  secret,
+  serverURL: origin.origin,
+  csrf: [origin.origin],
+  cors: [origin.origin],
+  cookiePrefix: "ademato-cms",
+  admin: {
+    user: "users",
+    meta: { titleSuffix: " | Ademato Editorial", defaultOGImageType: "off" },
+    components: {
+      graphics: { Logo: "/admin/Journal#Wordmark", Icon: "/admin/Journal#Monogram" },
+      views: { dashboard: { Component: "/admin/Journal#Dashboard" } },
+    },
+    importMap: { baseDir: import.meta.dirname },
+  },
+  graphQL: { disable: true },
+  db: postgresAdapter({ pool: { connectionString: database }, push: false }),
+  collections: [users(origin.protocol === "https:"), posts],
+  editor: lexicalEditor({
+    features: ({ defaultFeatures }) => [
+      ...defaultFeatures.filter(
+        (feature) =>
+          feature.key !== "heading" && feature.key !== "upload" && feature.key !== "relationship"
+      ),
+      HeadingFeature({ enabledHeadingSizes: ["h2", "h3", "h4", "h5", "h6"] }),
+      FixedToolbarFeature(),
+    ],
+  }),
+  typescript: { outputFile: `${import.meta.dirname}/payload-types.ts` },
+})
