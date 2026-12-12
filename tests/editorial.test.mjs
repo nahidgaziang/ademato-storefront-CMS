@@ -31,6 +31,15 @@ async function api(path, { token, method = "GET", data, expected = [200, 201] } 
 }
 
 const denied = [401, 403, 404]
+async function preview(id, token, expected = 200) {
+  const response = await fetch(base + "/preview/" + id, {
+    headers: token ? { authorization: "JWT " + token } : {},
+  })
+  assert.equal(response.status, expected)
+  assert.match(response.headers.get("x-robots-tag") || "", /noindex/)
+  assert.match(response.headers.get("cache-control") || "", /no-store/)
+  return response.text()
+}
 const login = (email, password) => api("users/login", { method: "POST", data: { email, password } })
 const content = {
   root: {
@@ -79,8 +88,10 @@ test("Editorial roles, draft ownership and published revisions", async (t) => {
   const admin = await login(email, password)
   const ids = []
   let articleId
+  let copyId
   let bylineId
   t.after(async () => {
+    if (copyId) await api("posts/" + copyId, { method: "DELETE", token: admin.token })
     if (articleId) await api("posts/" + articleId, { method: "DELETE", token: admin.token })
     if (bylineId) await api("authors/" + bylineId, { method: "DELETE", token: editor.token })
     for (const id of ids) await api("users/" + id, { method: "DELETE", token: admin.token })
@@ -181,6 +192,14 @@ test("Editorial roles, draft ownership and published revisions", async (t) => {
   assert.equal(doc._status, "draft")
   assert.equal(doc.createdBy, author.user.id)
   assert.ok(!doc.author && !doc.publishedAt)
+  assert.match(await preview(articleId, author.token), /Field notes/)
+  assert.doesNotMatch(await preview(articleId, null, 404), /Field notes/)
+  assert.doesNotMatch(await preview(articleId, other.token, 404), /Field notes/)
+  await api(path + "/copy", { method: "POST", token: other.token, expected: denied })
+  await api(path + "/archive", { method: "POST", token: author.token, expected: denied })
+  await api(path + "/archive", { method: "POST", token: editor.token })
+  await api(path + "?draft=true", { token: author.token, expected: denied })
+  await api(path + "/restore", { method: "POST", token: editor.token })
   const { doc: assigned } = await api(path + "?draft=true&depth=0", {
     method: "PATCH",
     token: author.token,
@@ -242,6 +261,30 @@ test("Editorial roles, draft ownership and published revisions", async (t) => {
   })
   assert.equal((await api(path, { token: editor.token })).title, "Field notes")
   assert.equal((await api(path + "?draft=true", { token: editor.token })).title, "Next revision")
+  assert.match(await preview(articleId, editor.token), /Next revision/)
+  const copy = await api(path + "/copy", { method: "POST", token: editor.token })
+  copyId = copy.id
+  const duplicate = await api("posts/" + copyId + "?draft=true&depth=0", { token: editor.token })
+  assert.equal(duplicate.title, "Copy of Next revision")
+  assert.notEqual(duplicate.slug, data.slug)
+  assert.equal(duplicate._status, "draft")
+  assert.equal(duplicate.createdBy, editor.user.id)
+  assert.ok(!duplicate.publishedAt && !duplicate.archivedAt)
+  await api(path + "/archive", { method: "POST", token: editor.token })
+  const archived = await api(path, { token: editor.token })
+  assert.ok(archived.archivedAt)
+  assert.equal(archived._status, "draft")
+  assert.equal(archived.title, "Next revision")
+  await api(path, {
+    method: "PATCH",
+    token: editor.token,
+    data: { _status: "published" },
+    expected: [409],
+  })
+  await api(path + "/restore", { method: "POST", token: editor.token })
+  const restored = await api(path, { token: editor.token })
+  assert.ok(!restored.archivedAt)
+  assert.equal(restored._status, "draft")
   assert.equal(
     (await api(path + "?draft=true&depth=0", { token: editor.token })).publishedAt,
     live.publishedAt
@@ -396,6 +439,9 @@ test("Media access, image processing, placement and revision protection", async 
   assert.deepEqual(doc.gallery, [gallery.id, cover.id])
   assert.equal(doc.coverImage, cover.id)
   assert.equal(doc.content.root.children[1].value, inline.id)
+  const page = await preview(post, contributor)
+  assert.match(page, /Journal test paragraph/)
+  for (const photo of [cover, inline, gallery]) assert.ok(page.includes(photo.filename))
   const locked = async () => {
     for (const id of images)
       await api("media/" + id, { method: "DELETE", token: editor, expected: [409] })

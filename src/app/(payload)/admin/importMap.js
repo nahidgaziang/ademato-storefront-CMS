@@ -1,3 +1,4 @@
+import { ArticleActions as ArticleActions_f73494e84da2e2cbc2b9267d622e7707 } from '../../../admin/ArticleActions'
 import { RscEntryLexicalCell as RscEntryLexicalCell_44fe37237e0ebf4470c9990d8cb7b07e } from '@payloadcms/richtext-lexical/rsc'
 import { RscEntryLexicalField as RscEntryLexicalField_44fe37237e0ebf4470c9990d8cb7b07e } from '@payloadcms/richtext-lexical/rsc'
 import { LexicalDiffComponent as LexicalDiffComponent_44fe37237e0ebf4470c9990d8cb7b07e } from '@payloadcms/richtext-lexical/rsc'
@@ -25,6 +26,7 @@ import { Subcategory as Subcategory_dbb07d6dfaeeeffc8d431ec5939a8096 } from '../
 import { CreatedBy as CreatedBy_b41592ac2918096b21fe51c940634516 } from '../../../admin/ArticleInfo'
 import { FirstPublished as FirstPublished_dbb07d6dfaeeeffc8d431ec5939a8096 } from '../../../admin/ArticleFields'
 import { Publish as Publish_9a69fbb676b1948749e0bbfeabaa2323 } from '../../../admin/PublishingControls'
+import { SaveDraft as SaveDraft_9a69fbb676b1948749e0bbfeabaa2323 } from '../../../admin/PublishingControls'
 import { Unpublish as Unpublish_9a69fbb676b1948749e0bbfeabaa2323 } from '../../../admin/PublishingControls'
 import { MediaUsage as MediaUsage_6f9bf0a8e3bc65cb30c25c61d20a3366 } from '../../../admin/MediaUsage'
 import { Monogram as Monogram_6a57f0c22f981c7b75f3be7ec519f6de } from '../../../admin/Journal'
@@ -34,6 +36,7 @@ import { CollectionCards as CollectionCards_f9c02e79a4aed9a3924487c0cd4cafb1 } f
 
 /** @type import('payload').ImportMap */
 export const importMap = {
+  "/admin/ArticleActions#ArticleActions": ArticleActions_f73494e84da2e2cbc2b9267d622e7707,
   "@payloadcms/richtext-lexical/rsc#RscEntryLexicalCell": RscEntryLexicalCell_44fe37237e0ebf4470c9990d8cb7b07e,
   "@payloadcms/richtext-lexical/rsc#RscEntryLexicalField": RscEntryLexicalField_44fe37237e0ebf4470c9990d8cb7b07e,
   "@payloadcms/richtext-lexical/rsc#LexicalDiffComponent": LexicalDiffComponent_44fe37237e0ebf4470c9990d8cb7b07e,
@@ -61,6 +64,7 @@ export const importMap = {
   "/admin/ArticleInfo#CreatedBy": CreatedBy_b41592ac2918096b21fe51c940634516,
   "/admin/ArticleFields#FirstPublished": FirstPublished_dbb07d6dfaeeeffc8d431ec5939a8096,
   "/admin/PublishingControls#Publish": Publish_9a69fbb676b1948749e0bbfeabaa2323,
+  "/admin/PublishingControls#SaveDraft": SaveDraft_9a69fbb676b1948749e0bbfeabaa2323,
   "/admin/PublishingControls#Unpublish": Unpublish_9a69fbb676b1948749e0bbfeabaa2323,
   "/admin/MediaUsage#MediaUsage": MediaUsage_6f9bf0a8e3bc65cb30c25c61d20a3366,
   "/admin/Journal#Monogram": Monogram_6a57f0c22f981c7b75f3be7ec519f6de,

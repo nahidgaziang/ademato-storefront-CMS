@@ -4,10 +4,16 @@ import { handleServerFunctions, RootLayout } from "@payloadcms/next/layouts"
 import type { ServerFunctionClient } from "payload"
 import type { ReactNode } from "react"
 import { importMap } from "./admin/importMap"
+import { scheduleArticle } from "../../admin/schedule"
 
 const serverFunction: ServerFunctionClient = async (args) => {
   "use server"
-  return handleServerFunctions({ ...args, config, importMap })
+  return handleServerFunctions({
+    ...args,
+    config,
+    importMap,
+    serverFunctions: { "schedule-publish": scheduleArticle },
+  })
 }
 
 export default function EditorialLayout({ children }: { children: ReactNode }) {

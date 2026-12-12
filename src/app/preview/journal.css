@@ -1,0 +1,222 @@
+* {
+  box-sizing: border-box;
+}
+body {
+  margin: 0;
+  background: #f7f4ef;
+  color: #0e0f10;
+  font:
+    300 17px/1.8 "Inter Variable",
+    sans-serif;
+  overflow-wrap: anywhere;
+}
+main {
+  padding-bottom: 96px;
+}
+nav {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  padding: 12px 5vw;
+  background: #0b2a1e;
+  color: #fff;
+  font-size: 12px;
+  font-weight: 450;
+  gap: 6px 20px;
+}
+nav a {
+  color: inherit;
+  text-decoration: none;
+}
+nav a:hover {
+  text-decoration: underline;
+}
+header {
+  max-width: 840px;
+  margin: auto;
+  padding: 44px 20px 56px;
+  text-align: center;
+}
+.masthead,
+.section {
+  font-size: 11px;
+  font-weight: 500;
+  letter-spacing: 0.28em;
+  text-transform: uppercase;
+}
+.masthead {
+  margin-bottom: 42px;
+  color: #5c5c5c;
+}
+.section {
+  color: #8a651d;
+  margin: 0 0 20px;
+}
+h1,
+h2,
+blockquote,
+.excerpt {
+  font-family: "Cormorant Garamond Variable", Georgia, serif;
+  font-weight: 300;
+}
+h1 {
+  margin: 0;
+  line-height: 1.05;
+  font-size: 36px;
+  letter-spacing: -0.01em;
+}
+.excerpt {
+  font-size: 20px;
+  line-height: 1.5;
+  max-width: 576px;
+  margin: 24px auto 0;
+  font-style: italic;
+  color: #5c5c5c;
+}
+.details,
+figcaption {
+  color: #5c5c5c;
+  font-size: 12px;
+  text-align: center;
+  letter-spacing: 0.025em;
+}
+.details {
+  margin-top: 32px;
+  white-space: pre-wrap;
+  font-weight: 400;
+}
+figure {
+  margin: 40px 0;
+}
+figure img {
+  display: block;
+  width: 100%;
+  height: auto;
+  border-radius: 4px;
+  background: #ece7df;
+}
+figcaption {
+  margin-top: 12px;
+}
+.hero,
+.gallery {
+  max-width: 1100px;
+  margin: 0 auto 56px;
+  padding: 0 20px;
+}
+.hero img {
+  aspect-ratio: 16/9;
+  object-fit: cover;
+}
+article {
+  max-width: 680px;
+  margin: auto;
+  padding: 0 20px;
+}
+article a {
+  color: #0b2a1e;
+  text-underline-offset: 0.2em;
+}
+article p {
+  margin: 28px 0 0;
+}
+.rich-text > p:first-child {
+  margin-top: 0;
+}
+.rich-text > p:first-child::first-letter {
+  float: left;
+  font:
+    400 64px/0.78 "Cormorant Garamond Variable",
+    Georgia,
+    serif;
+  color: #0b2a1e;
+  margin: 4px 12px 0 0;
+}
+h2 {
+  font-size: 26px;
+  line-height: 1.2;
+  letter-spacing: -0.025em;
+  margin: 48px 0 0;
+}
+h3,
+h4,
+h5,
+h6 {
+  margin: 40px 0 0;
+  font-size: 13px;
+  font-weight: 500;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+}
+article ul,
+article ol {
+  padding-left: 20px;
+  margin-top: 24px;
+}
+li {
+  margin-top: 10px;
+  padding-left: 6px;
+}
+blockquote {
+  border-block: 1px solid #8a651d4d;
+  margin: 48px auto;
+  padding: 32px 0;
+  text-align: center;
+  font-size: 26px;
+  line-height: 1.25;
+  font-style: italic;
+}
+blockquote p {
+  margin: 0;
+}
+hr {
+  border: 0;
+  border-top: 1px solid #8a651d4d;
+  margin: 40px 0;
+}
+.gallery {
+  display: grid;
+  gap: 24px;
+  margin: 56px auto 0;
+}
+.gallery figure {
+  margin: 0;
+}
+@media (min-width: 768px) {
+  h1 {
+    font-size: 52px;
+  }
+  .gallery {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .gallery figure:only-child {
+    grid-column: 1/-1;
+  }
+}
+@media (min-width: 1024px) {
+  body {
+    font-size: 19px;
+  }
+  h1 {
+    font-size: 60px;
+  }
+  .excerpt {
+    font-size: 22px;
+  }
+  .hero,
+  .gallery {
+    padding: 0 32px;
+  }
+  .hero {
+    margin-bottom: 80px;
+  }
+  h2 {
+    font-size: 32px;
+    margin-top: 56px;
+  }
+  blockquote {
+    font-size: 34px;
+    margin-block: 64px;
+  }
+}

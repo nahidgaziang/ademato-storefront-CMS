@@ -1,6 +1,7 @@
 import { APIError, type Access, type CollectionConfig } from "payload"
 import { checkPath, editorial, relationshipID, slugField } from "./journal"
 import { articleImages } from "./articleImages"
+import { articleActions, checkWorkflow } from "./workflow"
 
 const staffOrOwnDraft: Access = ({ req: { user } }) => {
   if (!user) return false
@@ -9,31 +10,39 @@ const staffOrOwnDraft: Access = ({ req: { user } }) => {
     createdBy: { equals: user.id },
     _status: { equals: "draft" },
     publishedAt: { exists: false },
+    archivedAt: { exists: false },
   }
 }
 
 export const posts: CollectionConfig = {
   slug: "posts",
   labels: { singular: "Article", plural: "Articles" },
+  disableDuplicate: true,
+  endpoints: articleActions,
   admin: {
     group: "Journal",
     useAsTitle: "title",
     components: {
       edit: {
         PublishButton: "/admin/PublishingControls#Publish",
+        SaveDraftButton: "/admin/PublishingControls#SaveDraft",
         UnpublishButton: "/admin/PublishingControls#Unpublish",
       },
     },
-    defaultColumns: ["title", "_status", "author", "category", "updatedAt"],
+    defaultColumns: ["title", "_status", "author", "category", "archivedAt", "updatedAt"],
   },
   access: {
     create: ({ req }) => Boolean(req.user),
     read: staffOrOwnDraft,
-    update: staffOrOwnDraft,
+    update: (args) =>
+      args.data?._status === "published" ? editorial(args) : staffOrOwnDraft(args),
     delete: editorial,
     readVersions: editorial,
   },
-  versions: { drafts: true, maxPerDoc: 50 },
+  versions: {
+    drafts: { schedulePublish: { timeFormat: "HH:mm", timeIntervals: 5 } },
+    maxPerDoc: 50,
+  },
   hooks: {
     beforeOperation: [
       ({ operation, args, req }) => {
@@ -50,6 +59,7 @@ export const posts: CollectionConfig = {
       async ({ data, operation, originalDoc, req }) => {
         const { user } = req
         if (!user) throw new APIError("Sign in to edit an article.", 403)
+        await checkWorkflow(req, data, originalDoc)
         if (user.role === "contributor") {
           if (
             data._status === "published" ||
@@ -91,7 +101,21 @@ export const posts: CollectionConfig = {
   },
   fields: [
     {
+      name: "workflow",
+      type: "ui",
+      admin: { position: "sidebar", components: { Field: "/admin/ArticleActions#ArticleActions" } },
+    },
+    {
+      name: "archivedAt",
+      label: "Archived",
+      type: "date",
+      index: true,
+      admin: { hidden: true, readOnly: true },
+      access: { create: () => false, update: () => false },
+    },
+    {
       name: "_status",
+      label: "Status",
       type: "select",
       // Payload merges the built-in draft and published choices into this field.
       options: [],

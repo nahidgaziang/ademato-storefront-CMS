@@ -1,6 +1,7 @@
 import * as migration_20261212_173631_foundation from './20261212_173631_foundation';
 import * as migration_20261212_180524_journal_metadata from './20261212_180524_journal_metadata';
 import * as migration_20261212_183310_journal_media from './20261212_183310_journal_media';
+import * as migration_20261212_184456_article_workflow from './20261212_184456_article_workflow';
 
 export const migrations = [
   {
@@ -16,6 +17,11 @@ export const migrations = [
   {
     up: migration_20261212_183310_journal_media.up,
     down: migration_20261212_183310_journal_media.down,
-    name: '20261212_183310_journal_media'
+    name: '20261212_183310_journal_media',
+  },
+  {
+    up: migration_20261212_184456_article_workflow.up,
+    down: migration_20261212_184456_article_workflow.down,
+    name: '20261212_184456_article_workflow'
   },
 ];

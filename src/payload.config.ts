@@ -41,6 +41,11 @@ export default buildConfig({
     importMap: { baseDir: import.meta.dirname },
   },
   graphQL: { disable: true },
+  jobs: {
+    // The admin scheduling drawer uses server functions. Keep the generic job API private.
+    access: { queue: () => false, run: () => false, cancel: () => false },
+    autoRun: [{ cron: "*/15 * * * * *", limit: 10 }],
+  },
   db: postgresAdapter({ pool: { connectionString: database }, push: false }),
   sharp,
   upload: { limits: { fileSize: maxUploadBytes, files: 1 }, abortOnLimit: true },

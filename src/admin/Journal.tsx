@@ -1,5 +1,6 @@
 import Link from "next/link"
 import type { PayloadRequest } from "payload"
+import { scheduledArticles } from "../collections/workflow"
 import "./journal.css"
 
 export function Wordmark() {
@@ -40,10 +41,14 @@ export async function Dashboard({
     depth: 0,
     sort: "-updatedAt",
     limit: 8,
-    select: { title: true, _status: true, updatedAt: true },
+    select: { title: true, _status: true, updatedAt: true, archivedAt: true },
   })
   const path = "/admin/collections/posts"
   const own = req.user.role === "contributor"
+  const scheduled = await scheduledArticles(
+    req,
+    feed.docs.map(({ id }) => id)
+  )
   return (
     <main className="journal">
       <header>
@@ -71,7 +76,13 @@ export async function Dashboard({
               <Link href={path + "/" + article.id}>
                 <strong>{article.title || "Untitled article"}</strong>
                 <span className="journal-status">
-                  {article._status === "published" ? "Published" : "Draft"}
+                  {article.archivedAt
+                    ? "Archived"
+                    : scheduled.has(article.id)
+                      ? "Scheduled"
+                      : article._status === "published"
+                        ? "Published"
+                        : "Draft"}
                 </span>
                 <time dateTime={article.updatedAt}>
                   {dateFormat.format(new Date(article.updatedAt))}

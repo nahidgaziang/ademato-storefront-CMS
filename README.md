@@ -30,6 +30,16 @@ The Journal migration adds the Ademato Editorial byline, three categories and ni
 
 Automatic password reset email is disabled during evaluation. Keep an administrator account accessible. Keep the service on loopback until a secure deployment and recovery process have been reviewed.
 
+## Preview and publishing
+
+- Select **Save Draft**, then **Preview saved article** in the article sidebar. On a narrow screen the sidebar appears below the body. The preview opens the latest saved revision in a new tab. Save your changes and refresh that tab to review another revision. Only staff who can read the article can open its preview.
+- **Duplicate** creates an independent draft with a new slug, creator and revision history. It shares the original image records. Check the new title and slug before publishing.
+- Editors and administrators can use the arrow beside **Publish changes** on a saved article to open **Schedule publish**. Choose **Published** to publish or **Draft** to withdraw. Check the date, time and time zone before saving. Review or remove upcoming events in the same drawer.
+- The queue uses the latest saved revision when the event runs. Contributors cannot change scheduled drafts. Editors should recheck the preview after editing a scheduled article. The scheduling account must still have permission when the job runs.
+- **Archive** withdraws an article and cancels scheduled changes. The dashboard marks it as archived. In **Articles**, filter by **Archived** to find it. **Restore draft** returns it to editing without publishing it or reinstating old schedules.
+
+The local Next.js server starts the Payload queue on startup and checks for due events every 15 seconds. Keep the CMS and PostgreSQL running for timely publication. Overdue events are processed after restart. Check the server logs for failed jobs. A production deployment needs a persistent worker or a separate scheduled runner. Publishing here only changes the standalone CMS.
+
 ## Working with photographs
 
 1. Open **Journal → Media library**. Editors and administrators can drag in still JPEG, PNG and WebP photographs. Each upload must be at most 12 MiB, 40 megapixels and 12,000 pixels on either side. Contributors can choose existing images.
@@ -52,4 +62,6 @@ For the HTTP tests, start a separate local instance using a migrated test databa
 - `CMS_TEST_ORIGIN` must be a loopback HTTP address with an explicit port.
 - `CMS_TEST_ADMIN_EMAIL` and `CMS_TEST_ADMIN_PASSWORD` must belong to that test instance.
 
-The tests use the starter Journal records and temporary staff accounts, bylines, generated photographs and articles. They check access, category matching, image validation and processing, reference protection, publishing, revision history and withdrawal, then remove temporary records. Never use an operational database for tests.
+The tests use the starter Journal records and temporary staff accounts, bylines, generated photographs and articles. They check access, category matching, image processing, reference protection, private previews, duplication, archive recovery, publishing and revision history. Never use an operational database for tests.
+
+To verify the queue, schedule a complete test draft a few minutes ahead and confirm it becomes published without an open browser. Schedule a withdrawal and verify it returns to draft. Repeat with a future event, archive the article, then restore it and check that the event is gone.

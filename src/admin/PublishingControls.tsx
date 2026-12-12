@@ -1,11 +1,23 @@
 "use client"
 
-import { PublishButton, UnpublishButton, useAuth } from "@payloadcms/ui"
+import {
+  PublishButton,
+  SaveDraftButton,
+  UnpublishButton,
+  useAuth,
+  useDocumentInfo,
+} from "@payloadcms/ui"
 import type { User } from "../payload-types"
 
 function useCanPublish() {
   const { user } = useAuth<User>()
-  return user?.role === "editor" || user?.role === "administrator"
+  const { initialData } = useDocumentInfo()
+  return !initialData?.archivedAt && (user?.role === "editor" || user?.role === "administrator")
+}
+
+export function SaveDraft() {
+  const { initialData } = useDocumentInfo()
+  return initialData?.archivedAt ? null : <SaveDraftButton />
 }
 
 export function Publish() {
