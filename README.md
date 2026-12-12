@@ -20,7 +20,13 @@ Use Node.js 24.24.0, npm and a dedicated PostgreSQL database. PostgreSQL 17 is t
 | Editor | Review and edit articles, publish, withdraw, delete and view revisions. |
 | Contributor | Create and edit their own unpublished drafts. |
 
-Use **New article** to write an article. Save an incomplete draft at any time. Before publishing, supply a title, unique lowercase slug, excerpt and article body. Saving another draft preserves the published version. The editor keeps up to 50 revisions per article.
+Use **New article** to write an article. You can save an incomplete draft. Before publishing, supply a title, unique lowercase slug, excerpt, article body, public author, category and matching subcategory. Changing the category clears the subcategory. Saving another draft preserves the published version. The editor keeps up to 50 revisions per article.
+
+**Created by** records the staff account that created the article. **First published** shows the original publication time in UTC. The CMS fills both automatically. **Author** is a public byline and carries no login privileges.
+
+Editors and administrators manage **Authors**, **Categories** and **Subcategories** under **Journal**. Contributors can select existing entries. Remove references from articles and check retained revisions before deleting an entry or moving a subcategory. Article and category slugs share the same URL space.
+
+The Journal migration adds the Ademato Editorial byline, three categories and nine subcategories. It leaves existing articles and their revisions unchanged. Choose the new fields on older articles before publishing another revision.
 
 Automatic password reset email is disabled during evaluation. Keep an administrator account accessible. Keep the service on loopback until a secure deployment and recovery process have been reviewed.
 
@@ -33,4 +39,4 @@ For the HTTP tests, start a separate local instance using a migrated test databa
 - `CMS_TEST_ORIGIN` must be a loopback HTTP address with an explicit port.
 - `CMS_TEST_ADMIN_EMAIL` and `CMS_TEST_ADMIN_PASSWORD` must belong to that test instance.
 
-The tests create temporary staff accounts and an article. They check anonymous access, role isolation, publishing, revision history and withdrawal, then remove the temporary records. Never use an operational database for tests.
+The tests use the starter Journal records and temporary staff accounts, bylines and articles. They check access, category matching, reference protection, publishing, revision history and withdrawal, then remove temporary records. Never use an operational database for tests.

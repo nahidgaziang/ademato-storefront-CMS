@@ -20,6 +20,9 @@ import { StrikethroughFeatureClient as StrikethroughFeatureClient_e70f5e05f09f93
 import { UnderlineFeatureClient as UnderlineFeatureClient_e70f5e05f09f93e00b997edb1ef0c864 } from '@payloadcms/richtext-lexical/client'
 import { BoldFeatureClient as BoldFeatureClient_e70f5e05f09f93e00b997edb1ef0c864 } from '@payloadcms/richtext-lexical/client'
 import { ItalicFeatureClient as ItalicFeatureClient_e70f5e05f09f93e00b997edb1ef0c864 } from '@payloadcms/richtext-lexical/client'
+import { Subcategory as Subcategory_dbb07d6dfaeeeffc8d431ec5939a8096 } from '../../../admin/ArticleFields'
+import { CreatedBy as CreatedBy_b41592ac2918096b21fe51c940634516 } from '../../../admin/ArticleInfo'
+import { FirstPublished as FirstPublished_dbb07d6dfaeeeffc8d431ec5939a8096 } from '../../../admin/ArticleFields'
 import { Publish as Publish_9a69fbb676b1948749e0bbfeabaa2323 } from '../../../admin/PublishingControls'
 import { Unpublish as Unpublish_9a69fbb676b1948749e0bbfeabaa2323 } from '../../../admin/PublishingControls'
 import { Monogram as Monogram_6a57f0c22f981c7b75f3be7ec519f6de } from '../../../admin/Journal'
@@ -51,6 +54,9 @@ export const importMap = {
   "@payloadcms/richtext-lexical/client#UnderlineFeatureClient": UnderlineFeatureClient_e70f5e05f09f93e00b997edb1ef0c864,
   "@payloadcms/richtext-lexical/client#BoldFeatureClient": BoldFeatureClient_e70f5e05f09f93e00b997edb1ef0c864,
   "@payloadcms/richtext-lexical/client#ItalicFeatureClient": ItalicFeatureClient_e70f5e05f09f93e00b997edb1ef0c864,
+  "/admin/ArticleFields#Subcategory": Subcategory_dbb07d6dfaeeeffc8d431ec5939a8096,
+  "/admin/ArticleInfo#CreatedBy": CreatedBy_b41592ac2918096b21fe51c940634516,
+  "/admin/ArticleFields#FirstPublished": FirstPublished_dbb07d6dfaeeeffc8d431ec5939a8096,
   "/admin/PublishingControls#Publish": Publish_9a69fbb676b1948749e0bbfeabaa2323,
   "/admin/PublishingControls#Unpublish": Unpublish_9a69fbb676b1948749e0bbfeabaa2323,
   "/admin/Journal#Monogram": Monogram_6a57f0c22f981c7b75f3be7ec519f6de,

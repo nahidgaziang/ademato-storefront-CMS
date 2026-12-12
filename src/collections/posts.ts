@@ -1,7 +1,6 @@
-import { APIError, type Access, type CollectionConfig, type PayloadRequest } from "payload"
+import { APIError, type Access, type CollectionConfig } from "payload"
+import { checkPath, editorial, relationshipID, slugField } from "./journal"
 
-const editorial = ({ req: { user } }: { req: PayloadRequest }) =>
-  user?.role === "administrator" || user?.role === "editor"
 const staffOrOwnDraft: Access = ({ req: { user } }) => {
   if (!user) return false
   if (user.role !== "contributor") return user.role === "administrator" || user.role === "editor"
@@ -24,7 +23,7 @@ export const posts: CollectionConfig = {
         UnpublishButton: "/admin/PublishingControls#Unpublish",
       },
     },
-    defaultColumns: ["title", "_status", "updatedAt", "publishedAt"],
+    defaultColumns: ["title", "_status", "author", "category", "updatedAt"],
   },
   access: {
     create: ({ req }) => Boolean(req.user),
@@ -47,7 +46,8 @@ export const posts: CollectionConfig = {
       },
     ],
     beforeChange: [
-      ({ data, operation, originalDoc, req: { user } }) => {
+      async ({ data, operation, originalDoc, req }) => {
+        const { user } = req
         if (!user) throw new APIError("Sign in to edit an article.", 403)
         if (user.role === "contributor") {
           if (
@@ -62,6 +62,23 @@ export const posts: CollectionConfig = {
           }
           data._status = "draft"
         }
+        await checkPath(req, data.slug, "categories")
+        const merged = { ...originalDoc, ...data }
+        const category = relationshipID(merged.category)
+        const subcategory = relationshipID(merged.subcategory)
+        if (subcategory) {
+          const topic = await req.payload.findByID({
+            collection: "subcategories",
+            id: subcategory,
+            req,
+            overrideAccess: false,
+            depth: 0,
+            disableErrors: true,
+          })
+          if (!topic || relationshipID(topic.category) !== category) {
+            throw new APIError("Select a subcategory that belongs to the chosen category.", 400)
+          }
+        }
         data.createdBy = operation === "create" ? user.id : originalDoc.createdBy
         data.publishedAt =
           originalDoc?.publishedAt ||
@@ -74,37 +91,67 @@ export const posts: CollectionConfig = {
     {
       name: "_status",
       type: "select",
-      options: ["draft", "published"],
+      // Payload merges the built-in draft and published choices into this field.
+      options: [],
       access: { create: editorial, update: editorial },
     },
     { name: "title", type: "text", required: true, maxLength: 160 },
-    {
-      name: "slug",
-      type: "text",
-      required: true,
-      unique: true,
-      maxLength: 120,
-      admin: { description: "Use lowercase words separated by hyphens." },
-      validate: (value: string | null | undefined) =>
-        (typeof value === "string" &&
-          value.length <= 120 &&
-          /^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(value)) ||
-        "Use up to 120 lowercase letters or digits separated by single hyphens.",
-    },
+    slugField(),
     { name: "excerpt", type: "textarea", required: true, maxLength: 400 },
     { name: "content", type: "richText", required: true },
+    {
+      name: "author",
+      label: "Author",
+      type: "relationship",
+      relationTo: "authors",
+      required: true,
+      index: true,
+      admin: { position: "sidebar", description: "Public byline shown on the article." },
+    },
+    {
+      name: "category",
+      type: "relationship",
+      relationTo: "categories",
+      required: true,
+      index: true,
+      admin: { position: "sidebar" },
+    },
+    {
+      name: "subcategory",
+      type: "relationship",
+      relationTo: "subcategories",
+      required: true,
+      index: true,
+      filterOptions: ({ siblingData }) => {
+        const category = relationshipID(
+          siblingData && typeof siblingData === "object" && "category" in siblingData
+            ? siblingData.category
+            : null
+        )
+        return category ? { category: { equals: category } } : false
+      },
+      admin: { position: "sidebar", components: { Field: "/admin/ArticleFields#Subcategory" } },
+    },
     {
       name: "createdBy",
       type: "relationship",
       relationTo: "users",
       index: true,
-      admin: { readOnly: true, position: "sidebar" },
+      admin: {
+        readOnly: true,
+        position: "sidebar",
+        components: { Field: "/admin/ArticleInfo#CreatedBy" },
+      },
     },
     {
       name: "publishedAt",
       label: "First published",
       type: "date",
-      admin: { readOnly: true, position: "sidebar" },
+      admin: {
+        readOnly: true,
+        position: "sidebar",
+        components: { Field: "/admin/ArticleFields#FirstPublished" },
+      },
     },
   ],
 }

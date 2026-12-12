@@ -3,6 +3,7 @@ import { lexicalEditor, FixedToolbarFeature, HeadingFeature } from "@payloadcms/
 import { buildConfig } from "payload"
 import { users } from "./collections/users"
 import { posts } from "./collections/posts"
+import { authors, categories, subcategories } from "./collections/journal"
 
 const secret = process.env.PAYLOAD_SECRET
 const database = process.env.DATABASE_URL
@@ -34,7 +35,7 @@ export default buildConfig({
   },
   graphQL: { disable: true },
   db: postgresAdapter({ pool: { connectionString: database }, push: false }),
-  collections: [users(origin.protocol === "https:"), posts],
+  collections: [users(origin.protocol === "https:"), posts, authors, categories, subcategories],
   editor: lexicalEditor({
     features: ({ defaultFeatures }) => [
       ...defaultFeatures.filter(
