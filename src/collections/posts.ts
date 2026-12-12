@@ -1,5 +1,6 @@
 import { APIError, type Access, type CollectionConfig } from "payload"
 import { checkPath, editorial, relationshipID, slugField } from "./journal"
+import { articleImages } from "./articleImages"
 
 const staffOrOwnDraft: Access = ({ req: { user } }) => {
   if (!user) return false
@@ -64,6 +65,7 @@ export const posts: CollectionConfig = {
         }
         await checkPath(req, data.slug, "categories")
         const merged = { ...originalDoc, ...data }
+        data.imageReferences = await articleImages(merged, req)
         const category = relationshipID(merged.category)
         const subcategory = relationshipID(merged.subcategory)
         if (subcategory) {
@@ -98,7 +100,31 @@ export const posts: CollectionConfig = {
     { name: "title", type: "text", required: true, maxLength: 160 },
     slugField(),
     { name: "excerpt", type: "textarea", required: true, maxLength: 400 },
+    {
+      name: "coverImage",
+      label: "Cover image",
+      type: "upload",
+      relationTo: "media",
+      admin: {
+        description: "Choose a landscape photograph. Allow space for both 4:3 and 16:9 crops.",
+      },
+    },
     { name: "content", type: "richText", required: true },
+    {
+      name: "gallery",
+      type: "upload",
+      relationTo: "media",
+      hasMany: true,
+      admin: { description: "Select and arrange additional photographs in display order." },
+    },
+    {
+      name: "imageReferences",
+      type: "relationship",
+      relationTo: "media",
+      hasMany: true,
+      hidden: true,
+      maxDepth: 0,
+    },
     {
       name: "author",
       label: "Author",

@@ -30,6 +30,19 @@ The Journal migration adds the Ademato Editorial byline, three categories and ni
 
 Automatic password reset email is disabled during evaluation. Keep an administrator account accessible. Keep the service on loopback until a secure deployment and recovery process have been reviewed.
 
+## Working with photographs
+
+1. Open **Journal → Media library**. Editors and administrators can drag in still JPEG, PNG and WebP photographs. Each upload must be at most 12 MiB, 40 megapixels and 12,000 pixels on either side. Contributors can choose existing images.
+2. Add descriptive **Alternative text** and, where appropriate, a caption and photo credit. Save the image. Search by filename, alternative text, caption or credit. Use the filters to narrow the results.
+3. Open **Preview Sizes** to review crops. Set the focal point over the main detail of the watch. Use a separate copy for a destructive crop if you need to keep the uncropped source.
+4. Select a **Cover image** in an article. Use **+ → Upload** in the text editor for an inline image. Use **Gallery** to arrange more photographs. The image fields are optional so existing articles can be edited without adding photographs.
+
+The image detail screen shows article and revision counts. Replacing a file keeps its library ID and changes the filename. That change affects all uses, including earlier revisions. Upload a separate record for a single article. Deletion is blocked while an article or retained revision references the image.
+
+Sharp generates WebP previews (320 × 240), Journal thumbnails (1200 × 900), covers (1600 × 1200), editorial cards (1600 × 1067), desktop headers (1920 × 1080) and mobile headers (1080 × 1440). Inline AVIF images keep the original proportions within 1600 × 1600. Smaller sources may omit larger crops. Start with a photograph of at least 1920 × 1440 to cover every placement.
+
+Local files live in `uploads/` outside the public directory. Only signed-in staff can download them. Back up that directory with PostgreSQL. This instance has no R2 credentials and does not change storefront images or inventory sync.
+
 ## Verification
 
 Run `npm run typecheck` and `npm run build`. After changing the schema or registered components, run `npm run generate`. For a schema change, also run `npm run payload -- migrate:create descriptive_name`, review the SQL and test it against a disposable database.
@@ -39,4 +52,4 @@ For the HTTP tests, start a separate local instance using a migrated test databa
 - `CMS_TEST_ORIGIN` must be a loopback HTTP address with an explicit port.
 - `CMS_TEST_ADMIN_EMAIL` and `CMS_TEST_ADMIN_PASSWORD` must belong to that test instance.
 
-The tests use the starter Journal records and temporary staff accounts, bylines and articles. They check access, category matching, reference protection, publishing, revision history and withdrawal, then remove temporary records. Never use an operational database for tests.
+The tests use the starter Journal records and temporary staff accounts, bylines, generated photographs and articles. They check access, category matching, image validation and processing, reference protection, publishing, revision history and withdrawal, then remove temporary records. Never use an operational database for tests.

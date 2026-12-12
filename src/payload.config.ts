@@ -1,6 +1,13 @@
 import { postgresAdapter } from "@payloadcms/db-postgres"
-import { lexicalEditor, FixedToolbarFeature, HeadingFeature } from "@payloadcms/richtext-lexical"
+import {
+  lexicalEditor,
+  FixedToolbarFeature,
+  HeadingFeature,
+  UploadFeature,
+} from "@payloadcms/richtext-lexical"
 import { buildConfig } from "payload"
+import sharp from "sharp"
+import { media, maxUploadBytes } from "./collections/media"
 import { users } from "./collections/users"
 import { posts } from "./collections/posts"
 import { authors, categories, subcategories } from "./collections/journal"
@@ -35,7 +42,16 @@ export default buildConfig({
   },
   graphQL: { disable: true },
   db: postgresAdapter({ pool: { connectionString: database }, push: false }),
-  collections: [users(origin.protocol === "https:"), posts, authors, categories, subcategories],
+  sharp,
+  upload: { limits: { fileSize: maxUploadBytes, files: 1 }, abortOnLimit: true },
+  collections: [
+    users(origin.protocol === "https:"),
+    posts,
+    media,
+    authors,
+    categories,
+    subcategories,
+  ],
   editor: lexicalEditor({
     features: ({ defaultFeatures }) => [
       ...defaultFeatures.filter(
@@ -43,6 +59,7 @@ export default buildConfig({
           feature.key !== "heading" && feature.key !== "upload" && feature.key !== "relationship"
       ),
       HeadingFeature({ enabledHeadingSizes: ["h2", "h3", "h4", "h5", "h6"] }),
+      UploadFeature({ enabledCollections: ["media"] }),
       FixedToolbarFeature(),
     ],
   }),

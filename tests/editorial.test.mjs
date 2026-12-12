@@ -1,6 +1,7 @@
 import assert from "node:assert/strict"
 import { randomUUID } from "node:crypto"
 import test from "node:test"
+import sharp from "sharp"
 
 const base = process.env.CMS_TEST_ORIGIN
 const email = process.env.CMS_TEST_ADMIN_EMAIL
@@ -252,4 +253,186 @@ test("Editorial roles, draft ownership and published revisions", async (t) => {
   await api("posts/versions", { token: author.token, expected: denied })
   await api(path, { method: "PATCH", token: editor.token, data: { _status: "draft" } })
   assert.equal((await api(path, { token: editor.token }))._status, "draft")
+})
+
+async function upload(token, bytes, format, { id, expected = [200, 201], alt = "Blue dial" } = {}) {
+  const form = new FormData()
+  form.append("file", new Blob([bytes], { type: "image/" + format }), "watch." + format)
+  form.append("_payload", JSON.stringify({ alt, caption: "Steel case", credit: "Studio" }))
+  const res = await fetch(base + "/api/media" + (id ? "/" + id : ""), {
+    method: id ? "PATCH" : "POST",
+    headers: { authorization: "JWT " + token },
+    body: form,
+  })
+  const body = await res.text()
+  assert.ok(
+    expected.includes(res.status),
+    "Upload returned " + res.status + " " + body.slice(0, 180)
+  )
+  return res.ok ? JSON.parse(body).doc : null
+}
+
+test("Media access, image processing, placement and revision protection", async (t) => {
+  const admin = await login(email, password)
+  const images = []
+  const accounts = []
+  let post
+  t.after(async () => {
+    if (post) await api("posts/" + post, { method: "DELETE", token: admin.token })
+    for (const id of images) await api("media/" + id, { method: "DELETE", token: admin.token })
+    for (const id of accounts) await api("users/" + id, { method: "DELETE", token: admin.token })
+  })
+  async function createRole(role) {
+    const data = { email: randomUUID() + "@example.test", password: randomUUID(), role }
+    const { doc } = await api("users", { method: "POST", token: admin.token, data })
+    accounts.push(doc.id)
+    return (await login(data.email, data.password)).token
+  }
+  const editor = await createRole("editor")
+  const contributor = await createRole("contributor")
+  const sample = (format, width, height) =>
+    sharp({ create: { width, height, channels: 3, background: "#123456" } })
+      .toFormat(format)
+      .toBuffer()
+  const jpg = await sample("jpeg", 2000, 1500)
+  const png = await sample("png", 480, 320)
+  const webp = await sample("webp", 460, 340)
+  await api("media", { expected: denied })
+  await upload(contributor, png, "png", { expected: denied })
+  await upload(editor, Buffer.from("invalid"), "png", { expected: [400] })
+  await upload(editor, png, "jpeg", { expected: [400] })
+  await upload(editor, await sample("png", 12001, 2), "png", { expected: [400] })
+  await upload(editor, await sample("avif", 32, 32), "avif", { expected: [400] })
+  await upload(editor, png, "png", { expected: [400], alt: " " })
+  await upload(editor, Buffer.alloc(12 * 1024 * 1024 + 1), "png", { expected: [400, 413] })
+  async function add(bytes, format) {
+    const doc = await upload(editor, bytes, format)
+    images.push(doc.id)
+    return doc
+  }
+  const cover = await add(jpg, "jpeg")
+  assert.equal(cover.width, 2000)
+  assert.equal(cover.credit, "Studio")
+  const readFile = async (file, token) =>
+    fetch(base + new URL(file.url, base).pathname, {
+      headers: token ? { authorization: "JWT " + token } : {},
+    })
+  assert.ok(denied.includes((await readFile(cover)).status))
+  assert.deepEqual(Buffer.from(await (await readFile(cover, contributor)).arrayBuffer()), jpg)
+  const dimensions = {
+    preview: [320, 240],
+    thumbnail: [1200, 900],
+    cover: [1600, 1200],
+    editorial: [1600, 1067],
+    desktopHero: [1920, 1080],
+    mobileHero: [1080, 1440],
+    inline: [1600, 1200],
+  }
+  for (const [key, size] of Object.entries(dimensions)) {
+    const variant = cover.sizes[key]
+    assert.deepEqual([variant.width, variant.height], size, key)
+    const response = await readFile(variant, editor)
+    assert.equal(response.status, 200)
+    assert.equal(
+      response.headers.get("content-type")?.split(";")[0],
+      key === "inline" ? "image/avif" : "image/webp"
+    )
+    const info = await sharp(Buffer.from(await response.arrayBuffer())).metadata()
+    assert.deepEqual([info.width, info.height], size)
+  }
+  await api("media/" + cover.id, { method: "DELETE", token: contributor, expected: denied })
+  await api("media/" + cover.id, {
+    method: "PATCH",
+    token: contributor,
+    data: { alt: "Edited" },
+    expected: denied,
+  })
+  const focus = await api(
+    "media/" + cover.id + "?uploadEdits[focalPoint][x]=30&uploadEdits[focalPoint][y]=55",
+    {
+      method: "PATCH",
+      token: editor,
+      data: { caption: "Crown detail" },
+    }
+  )
+  assert.equal(focus.doc.focalX, 30)
+  assert.equal(focus.doc.focalY, 55)
+  const inline = await add(png, "png")
+  const gallery = await add(webp, "webp")
+  const crop = await api(
+    "media/" +
+      gallery.id +
+      "?uploadEdits[crop][x]=0&uploadEdits[crop][y]=0&uploadEdits[crop][unit]=%25&uploadEdits[widthInPixels]=230&uploadEdits[heightInPixels]=170",
+    {
+      method: "PATCH",
+      token: editor,
+      data: { caption: "Detail" },
+    }
+  )
+  assert.equal(crop.doc.width, 230)
+  assert.equal(crop.doc.height, 170)
+  const body = structuredClone(content)
+  body.root.children.push({
+    type: "upload",
+    version: 3,
+    relationTo: "media",
+    value: inline.id,
+    fields: {},
+    format: "",
+  })
+  const { doc } = await api("posts?draft=true&depth=0", {
+    method: "POST",
+    token: contributor,
+    data: {
+      title: "Photo study",
+      slug: "photo-" + randomUUID(),
+      _status: "draft",
+      coverImage: cover.id,
+      gallery: [gallery.id, cover.id],
+      content: body,
+    },
+  })
+  post = doc.id
+  assert.deepEqual(doc.gallery, [gallery.id, cover.id])
+  assert.equal(doc.coverImage, cover.id)
+  assert.equal(doc.content.root.children[1].value, inline.id)
+  const locked = async () => {
+    for (const id of images)
+      await api("media/" + id, { method: "DELETE", token: editor, expected: [409] })
+  }
+  await locked()
+  const replacement = await upload(editor, png, "png", { id: inline.id })
+  assert.equal(replacement.id, inline.id)
+  assert.notEqual(replacement.url, inline.url)
+  assert.equal((await readFile(replacement, contributor)).status, 200)
+  await api("posts/" + post + "?draft=true", {
+    method: "PATCH",
+    token: contributor,
+    data: {
+      coverImage: null,
+      gallery: [],
+      content,
+      _status: "draft",
+      imageReferences: [],
+    },
+  })
+  await locked()
+  const lookup = async (collection, slug) =>
+    (await api(collection + "?where[slug][equals]=" + slug, { token: editor })).docs[0].id
+  const { doc: live } = await api("posts/" + post + "?depth=0", {
+    method: "PATCH",
+    token: editor,
+    data: {
+      _status: "published",
+      excerpt: "Photo essay",
+      author: await lookup("authors", "ademato-editorial"),
+      category: await lookup("categories", "the-market"),
+      subcategory: await lookup("subcategories", "market-updates"),
+      content: body,
+      coverImage: cover.id,
+      gallery: [gallery.id],
+    },
+  })
+  assert.equal(live._status, "published")
+  await locked()
 })
