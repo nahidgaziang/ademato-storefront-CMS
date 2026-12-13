@@ -97,7 +97,7 @@ export default async function Preview({ params }: { params: Promise<{ id: string
     new Intl.DateTimeFormat("en-GB", { dateStyle: "long", timeZone: "UTC" }).format(
       new Date(doc.publishedAt)
     )
-  const count = words(doc.content?.root)
+  const minutes = doc.readingMinutes || Math.ceil(words(doc.content?.root) / 220)
   return (
     <>
       <nav>
@@ -114,7 +114,7 @@ export default async function Preview({ params }: { params: Promise<{ id: string
           <h1>{doc.title || "Untitled article"}</h1>
           {doc.excerpt && <p className="excerpt">{doc.excerpt}</p>}
           <div className="details">
-            {[byline, date, count && Math.ceil(count / 220) + " min read"]
+            {[byline, date, minutes && minutes + " min read"]
               .filter(Boolean)
               .join("   |   ")}
           </div>

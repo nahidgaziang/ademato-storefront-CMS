@@ -1,5 +1,5 @@
 import { APIError, type Access, type CollectionConfig } from "payload"
-import { checkPath, editorial, relationshipID, slugField } from "./journal"
+import { checkPath, editorial, importing, importKey, relationshipID, slugField } from "./journal"
 import { articleImages } from "./articleImages"
 import { articleActions, checkWorkflow } from "./workflow"
 
@@ -92,14 +92,23 @@ export const posts: CollectionConfig = {
           }
         }
         data.createdBy = operation === "create" ? user.id : originalDoc.createdBy
+        const originalDate = operation === "create" && importing(req) && data.publishedAt
         data.publishedAt =
           originalDoc?.publishedAt ||
-          (data._status === "published" ? new Date().toISOString() : null)
+          (data._status === "published" ? originalDate || new Date().toISOString() : null)
         return data
       },
     ],
   },
   fields: [
+    importKey(),
+    {
+      name: "readingMinutes",
+      type: "number",
+      label: "Reading time (minutes)",
+      min: 1,
+      admin: { position: "sidebar", description: "Leave blank to estimate from article length." },
+    },
     {
       name: "workflow",
       type: "ui",

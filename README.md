@@ -30,6 +30,22 @@ The Journal migration adds the Ademato Editorial byline, three categories and ni
 
 Automatic password reset email is disabled during evaluation. Keep an administrator account accessible. Keep the service on loopback until a secure deployment and recovery process have been reviewed.
 
+The dashboard shows **Published · unpublished changes** while an older version is still live. A schedule appears alongside the current publication state. Dashboard dates are UTC. A saved slug is reserved across published articles, latest drafts, categories and retired addresses. A draft can still be saved without a slug.
+
+## Import the existing Journal
+
+Run this one-time migration from the CMS directory in an isolated environment. Use a trusted checkout of the original storefront. The command loads its TypeScript Journal modules and Next.js redirect configuration. It needs access to the original AVIF files under `public/optimized`. It never writes to the storefront.
+
+1. Run `npm run migrate`. Back up PostgreSQL and `uploads/` before importing.
+2. Set `JOURNAL_STOREFRONT` to the absolute path of the storefront checkout and `JOURNAL_ADMIN_EMAIL` to the local administrator responsible for the import.
+3. Leave `JOURNAL_APPLY` unset and run `npm run import:journal`. Review the dry run. It checks the original ten articles and cover paths, the featured article, the seeded byline and taxonomy, and the five permanent redirects to `/journal`.
+4. Set `JOURNAL_APPLY=1` in the command environment and run `npm run import:journal`. The import creates published records in the selected CMS database with the original dates at midnight UTC. The public site continues to use its existing content.
+5. Repeat the command. Expect 10 matched, 0 created and 0 uploaded. Clear `JOURNAL_APPLY`. Check the private previews, including the Q4 article and featured article, against the storefront.
+
+The original article and image paths are immutable import keys. The importer reuses exact matches and stops for review if staff edits, a conflicting slug or a changed original would cause a mismatch. After an interrupted run, correct the reported problem and repeat the command. Completed records are retained. For a full rollback, restore the database and upload directory together from the same backup.
+
+Only the local import command can bring in the original AVIF files and historical publication dates. Standard staff upload formats and automatic publication timestamps remain unchanged.
+
 ## Preview and publishing
 
 - Select **Save Draft**, then **Preview saved article** in the article sidebar. On a narrow screen the sidebar appears below the body. The preview opens the latest saved revision in a new tab. Save your changes and refresh that tab to review another revision. Only staff who can read the article can open its preview.
@@ -63,5 +79,7 @@ For the HTTP tests, start a separate local instance using a migrated test databa
 - `CMS_TEST_ADMIN_EMAIL` and `CMS_TEST_ADMIN_PASSWORD` must belong to that test instance.
 
 The tests use the starter Journal records and temporary staff accounts, bylines, generated photographs and articles. They check access, category matching, image processing, reference protection, private previews, duplication, archive recovery, publishing and revision history. Never use an operational database for tests.
+
+For a browser regression check, select The Market and Market Updates on a draft. Switch to Know Your Rolex and immediately open Subcategory. Only The Details, Model Guides and Reference Guides should appear. Select The Details and switch back just as quickly. Only the three Market topics should appear. Save a matching topic and reload to verify it persists.
 
 To verify the queue, schedule a complete test draft a few minutes ahead and confirm it becomes published without an open browser. Schedule a withdrawal and verify it returns to draft. Repeat with a future event, archive the article, then restore it and check that the event is gone.

@@ -166,6 +166,11 @@ export interface User {
  */
 export interface Post {
   id: number;
+  sourcePath?: string | null;
+  /**
+   * Leave blank to estimate from article length.
+   */
+  readingMinutes?: number | null;
   archivedAt?: string | null;
   title: string;
   /**
@@ -217,6 +222,7 @@ export interface Post {
  */
 export interface Media {
   id: number;
+  sourcePath?: string | null;
   /**
    * Describe the watch and the important details visible in this photograph.
    */
@@ -551,6 +557,8 @@ export interface UsersSelect<T extends boolean = true> {
  * via the `definition` "posts_select".
  */
 export interface PostsSelect<T extends boolean = true> {
+  sourcePath?: T;
+  readingMinutes?: T;
   archivedAt?: T;
   title?: T;
   slug?: T;
@@ -573,6 +581,7 @@ export interface PostsSelect<T extends boolean = true> {
  * via the `definition` "media_select".
  */
 export interface MediaSelect<T extends boolean = true> {
+  sourcePath?: T;
   alt?: T;
   caption?: T;
   credit?: T;

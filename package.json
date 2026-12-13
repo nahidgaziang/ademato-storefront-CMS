@@ -13,6 +13,7 @@
     "payload": "payload",
     "typecheck": "tsc --noEmit",
     "create-admin": "payload run scripts/create-admin.ts",
+    "import:journal": "payload run scripts/import-journal.ts",
     "migrate": "payload migrate",
     "generate": "payload generate:types && payload generate:importmap",
     "test": "node --test tests/*.test.mjs"

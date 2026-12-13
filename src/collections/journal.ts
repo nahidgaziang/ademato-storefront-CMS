@@ -15,6 +15,25 @@ const staff: Access = ({ req }) => Boolean(req.user)
 const access = { read: staff, create: editorial, update: editorial, delete: editorial }
 const admin = { group: "Journal", useAsTitle: "name" }
 
+export function importing(req: PayloadRequest) {
+  return (
+    req.payloadAPI === "local" &&
+    req.user?.role === "administrator" &&
+    req.context.journalImport === true
+  )
+}
+
+// The original URL remains stable even if staff change a slug or replace a photo.
+export function importKey(): TextField {
+  return {
+    name: "sourcePath",
+    type: "text",
+    unique: true,
+    admin: { hidden: true },
+    access: { create: ({ req }) => importing(req), update: () => false },
+  }
+}
+
 export function slugField(): TextField {
   return {
     name: "slug",
@@ -78,11 +97,13 @@ export async function checkPath(
       })
     ).docs.length > 0
   if (
-    (collection === "posts" && await exists("categories")) ||
-    await exists("posts") ||
-    await exists("posts", true)
+    (collection === "posts" && (await exists("categories"))) ||
+    (await exists("posts")) ||
+    (await exists("posts", true))
   ) {
-    invalid("This slug is already in use by another article, draft or category. Choose a different slug.")
+    invalid(
+      "This slug is already in use by another article, draft or category. Choose a different slug."
+    )
   }
 }
 

@@ -38,7 +38,10 @@ export function Subcategory({ path, field, readOnly }: RelationshipFieldClientPr
   // Bind the request to the current selection and discard the old picker and its requests.
   const filter = useMemo(() => ({ subcategories: { category: { equals: category } } }), [category])
   const selected = useMemo(
-    () => value && previous.current === category ? { relationTo: "subcategories" as const, value } : null,
+    () =>
+      value && previous.current === category
+        ? { relationTo: "subcategories" as const, value }
+        : null,
     [category, value]
   )
   useEffect(() => {

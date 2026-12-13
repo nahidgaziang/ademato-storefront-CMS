@@ -110,6 +110,7 @@ function action(name: "copy" | "archive" | "restore"): Endpoint {
             title: ("Copy of " + (title || "Untitled article")).slice(0, 160),
             slug: prefix + "-copy-" + randomUUID().slice(0, 8),
             excerpt,
+            readingMinutes: source.readingMinutes,
             content,
             author,
             category,

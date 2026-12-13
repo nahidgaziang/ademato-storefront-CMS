@@ -3,7 +3,7 @@ import path from "node:path"
 import { APIError, type CollectionConfig, type PayloadRequest, type UploadConfig } from "payload"
 import sharp from "sharp"
 import { imageUsage } from "./articleImages"
-import { editorial } from "./journal"
+import { editorial, importing, importKey } from "./journal"
 
 export const maxUploadBytes = 12 * 1024 * 1024
 const limitInputPixels = 40_000_000
@@ -19,10 +19,11 @@ async function validateImage(req: PayloadRequest) {
   }
   try {
     const image = sharp(file.data, { limitInputPixels, failOn: "warning" })
-    const { format, pages, width, height } = await image.metadata()
+    const { format, compression, pages, width, height } = await image.metadata()
+    const original =
+      importing(req) && file.mimetype === "image/avif" && format === "heif" && compression === "av1"
     if (
-      !formats.includes(file.mimetype) ||
-      file.mimetype !== "image/" + format ||
+      (!original && (!formats.includes(file.mimetype) || file.mimetype !== "image/" + format)) ||
       (pages ?? 1) !== 1 ||
       width > 12000 ||
       height > 12000
@@ -35,7 +36,8 @@ async function validateImage(req: PayloadRequest) {
         .parse(file.name)
         .name.replace(/[^a-zA-Z0-9_-]+/g, "-")
         .slice(0, 70) || "image"
-    file.name = name + "-" + randomUUID().slice(0, 12) + "." + (format === "jpeg" ? "jpg" : format)
+    const extension = original ? "avif" : format === "jpeg" ? "jpg" : format
+    file.name = name + "-" + randomUUID().slice(0, 12) + "." + extension
   } catch {
     throw new APIError(
       "Choose a valid, still JPEG, PNG or WebP up to 40 megapixels and 12,000 pixels per side.",
@@ -124,6 +126,7 @@ export const media: CollectionConfig = {
     ],
   },
   fields: [
+    importKey(),
     {
       name: "alt",
       type: "text",

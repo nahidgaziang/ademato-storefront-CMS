@@ -95,6 +95,36 @@ test("Private routes reject anonymous readers", async () => {
   assert.match(posts.headers.get("cache-control") || "", /no-store/)
 })
 
+test("Concurrent draft edits cannot reserve the same slug", async (t) => {
+  const { token } = await login(email, password)
+  const ids = []
+  t.after(async () => {
+    for (const id of ids) await api("posts/" + id, { method: "DELETE", token })
+  })
+  for (const title of ["First claim", "Second claim"]) {
+    const { doc } = await api("posts?draft=true", {
+      method: "POST",
+      token,
+      data: { title, _status: "draft", sourcePath: "/journal/" + randomUUID() },
+    })
+    ids.push(doc.id)
+    assert.ok(!doc.sourcePath)
+  }
+  const slug = "concurrent-" + randomUUID()
+  const claims = await Promise.all(
+    ids.map((id) =>
+      api("posts/" + id + "?draft=true", {
+        method: "PATCH",
+        token,
+        data: { slug, _status: "draft" },
+        expected: [200, 400],
+      })
+    )
+  )
+  assert.equal(claims.filter((result) => result.doc?.slug === slug).length, 1)
+  assert.match(claims.find((result) => result.errors)?.errors[0].message, /slug is already in use/)
+})
+
 test("Editorial roles, draft ownership and published revisions", async (t) => {
   const admin = await login(email, password)
   const ids = []
@@ -270,11 +300,12 @@ test("Editorial roles, draft ownership and published revisions", async (t) => {
   const { doc: live } = await api(path, {
     method: "PATCH",
     token: editor.token,
-    data: { ...data, _status: "published" },
+    data: { ...data, _status: "published", publishedAt: "2001-01-01T00:00:00.000Z" },
   })
   assert.equal(live._status, "published")
   await dashboardStatus(editor.token, articleId, "Published")
   assert.ok(live.publishedAt)
+  assert.notEqual(live.publishedAt, "2001-01-01T00:00:00.000Z")
   await api("authors/" + bylineId, { method: "DELETE", token: editor.token, expected: [409] })
   await api(path + "?draft=true", {
     method: "PATCH",
