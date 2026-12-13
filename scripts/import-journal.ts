@@ -206,6 +206,8 @@ try {
 
   let created = 0
   let uploaded = 0
+  const initial = await payload.findGlobal({ ...options, slug: "featured" })
+  const initialize = !initial.updatedAt && !initial.lead && !initial.menu
   for (const { data, media, bytes, story, exists } of plan) {
     if (exists || !write) continue
     const cover =
@@ -233,10 +235,38 @@ try {
     })
     created++
   }
+  // Preserve the two distinct original promotions by reference. Never reset
+  // a staff selection (including an intentional return to automatic mode).
+  if (write && initialize) {
+    const pick = async (slug: string) => {
+      const [doc] = (
+        await payload.find({
+          ...options,
+          collection: "posts",
+          draft: false,
+          where: { sourcePath: { equals: "/journal/" + slug } },
+          limit: 1,
+        })
+      ).docs
+      assert(doc?._status === "published", slug)
+      return doc.id
+    }
+    await payload.updateGlobal({
+      ...options,
+      slug: "featured",
+      data: {
+        lead: await pick(stories[0].slug),
+        menu: await pick(featured.slug),
+      },
+    })
+  }
   console.log({
     mode: write ? "apply" : "dry run",
     articles: plan.length,
     matched: plan.filter((item) => item.exists).length,
+    newCovers: plan.filter((item) => !item.media).length,
+    lead: stories[0].slug,
+    initialize,
     created,
     uploaded,
     categories: sections.length,

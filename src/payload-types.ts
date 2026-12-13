@@ -101,8 +101,12 @@ export interface Config {
     defaultIDType: number;
   };
   fallbackLocale: null;
-  globals: {};
-  globalsSelect: {};
+  globals: {
+    featured: Featured;
+  };
+  globalsSelect: {
+    featured: FeaturedSelect<false> | FeaturedSelect<true>;
+  };
   locale: null;
   widgets: {
     collections: CollectionsWidget;
@@ -201,6 +205,10 @@ export interface Post {
     };
     [k: string]: unknown;
   };
+  /**
+   * Choose up to two published stories in display order. Leave empty for the latest two other stories.
+   */
+  related?: (number | Post)[] | null;
   focusKeyword?: string | null;
   /**
    * Separate phrases with commas. Used for editorial checks only.
@@ -648,6 +656,7 @@ export interface PostsSelect<T extends boolean = true> {
   excerpt?: T;
   coverImage?: T;
   content?: T;
+  related?: T;
   focusKeyword?: T;
   secondaryKeywords?: T;
   seoTitle?: T;
@@ -891,6 +900,30 @@ export interface PayloadMigrationsSelect<T extends boolean = true> {
   batch?: T;
   updatedAt?: T;
   createdAt?: T;
+}
+/**
+ * Selections take effect when you save. Leave a slot empty to follow the newest published article.
+ *
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "featured".
+ */
+export interface Featured {
+  id: number;
+  lead?: (number | null) | Post;
+  menu?: (number | null) | Post;
+  updatedAt?: string | null;
+  createdAt?: string | null;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "featured_select".
+ */
+export interface FeaturedSelect<T extends boolean = true> {
+  lead?: T;
+  menu?: T;
+  updatedAt?: T;
+  createdAt?: T;
+  globalType?: T;
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema

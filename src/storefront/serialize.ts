@@ -1,6 +1,7 @@
 import { createHash } from "node:crypto"
 import type { Media, Placement, Post } from "../payload-types"
 import { resolveCopy } from "../seo/defaults"
+import { action } from "../editorialLinks"
 
 function populated<T>(value: number | T | null | undefined) {
   return value && typeof value === "object" ? value : null
@@ -86,6 +87,11 @@ type Block = {
   format?: number
   tag?: string
   href?: string
+  label?: string
+  watch?: boolean
+  colSpan?: number
+  rowSpan?: number
+  header?: boolean
   image?: Image
   children?: Block[]
 }
@@ -99,6 +105,9 @@ function blocks(nodes: unknown, photo: ReturnType<typeof photographs>): Block[] 
     const { type } = node
     if (type === "text" && typeof node.text === "string") {
       result.push({ type, text: node.text, format: Number(node.format) & 127 })
+    } else if (type === "block") {
+      const button = action(node.fields)
+      if (button) result.push({ type: "action", ...button })
     } else if (type === "upload" && node.relationTo === "media") {
       const image = photo(node.value)
       if (image) result.push({ type: "image", image })
@@ -119,7 +128,17 @@ function blocks(nodes: unknown, photo: ReturnType<typeof photographs>): Block[] 
         result.push({ type, tag: /^h[2-6]$/.test(node.tag) ? node.tag : "h2", children })
       } else if (type === "list") {
         result.push({ type, tag: node.listType === "number" ? "ol" : "ul", children })
-      } else if (["paragraph", "quote", "listitem"].includes(type)) {
+      } else if (type === "tablecell") {
+        const span = (n: unknown) =>
+          typeof n === "number" && Number.isInteger(n) && n > 0 && n <= 100 ? n : 1
+        result.push({
+          type,
+          children,
+          header: !!node.headerState,
+          colSpan: span(node.colSpan),
+          rowSpan: span(node.rowSpan),
+        })
+      } else if (["paragraph", "quote", "listitem", "table", "tablerow"].includes(type)) {
         result.push({ type, children })
       } else result.push(...children)
     }

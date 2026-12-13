@@ -3,7 +3,7 @@ import { readFile } from "node:fs/promises"
 import path from "node:path"
 import { getPayload, type Payload, type Where } from "payload"
 import config from "@payload-config"
-import { retired } from "../../../../collections/journal"
+import { retired, relationshipID } from "../../../../collections/journal"
 import { resolveCopy, journal } from "../../../../seo/defaults"
 import { published } from "../../../../seo/published"
 import { article, card, placement, topics, type Assets } from "../../../../storefront/serialize"
@@ -43,7 +43,35 @@ const fields = {
   content: true,
 } as const
 
-async function listing(payload: Payload, query: URLSearchParams, featured = false) {
+async function selectedCards(payload: Payload, ids: number[], exclude?: number) {
+  const conditions: Where[] = [published]
+  if (exclude) conditions.push({ id: { not_equals: exclude } })
+  if (ids.length) conditions.push({ id: { in: ids } })
+  const result = await payload.find({
+    collection: "posts",
+    ...live,
+    where: { and: conditions },
+    select: fields,
+    limit: 2,
+    sort: ["-publishedAt", "-id"],
+  })
+  const ordered = ids.length
+    ? result.docs.sort((a, b) => ids.indexOf(a.id) - ids.indexOf(b.id))
+    : result.docs
+  return ordered.map((doc) => ({ id: doc.id, story: card(doc) }))
+}
+
+async function features(payload: Payload) {
+  const config = await payload.findGlobal({ slug: "featured", depth: 0, overrideAccess: true })
+  const ids = [config.lead, config.menu].map(relationshipID).filter((id): id is number => !!id)
+  const choices = ids.length ? await selectedCards(payload, ids) : []
+  const newest = choices.length < 2 ? (await selectedCards(payload, []))[0] : undefined
+  const lead = choices.find((item) => item.id === config.lead)
+  const menu = choices.find((item) => item.id === config.menu)
+  return { lead: lead || newest, menu: menu || newest, selection: lead ? "manual" : "latest" }
+}
+
+async function listing(payload: Payload, query: URLSearchParams) {
   const where: Where[] = [published]
   for (const key of ["category", "subcategory"]) {
     const value = query.get(key)
@@ -63,6 +91,9 @@ async function listing(payload: Payload, query: URLSearchParams, featured = fals
     limit > 50
   )
     return invalid()
+  if (query.has("curated") && (query.get("curated") !== "1" || where.length !== 1)) return invalid()
+  const slots = query.has("curated") ? await features(payload) : null
+  if (slots?.lead) where.push({ id: { not_equals: slots.lead.id } })
   const result = await payload.find({
     collection: "posts",
     ...live,
@@ -70,11 +101,16 @@ async function listing(payload: Payload, query: URLSearchParams, featured = fals
     sort: ["-publishedAt", "-id"],
     select: fields,
     page,
-    limit: featured ? 1 : limit,
+    limit,
   })
   const items = result.docs.map((doc) => card(doc))
-  if (featured) return json({ article: items[0] ?? null, selection: "latest" })
-  return json({ items, page, total: result.totalDocs, totalPages: result.totalPages })
+  return json({
+    items,
+    page,
+    total: result.totalDocs,
+    totalPages: result.totalPages,
+    ...(slots ? { lead: page === 1 ? slots.lead?.story : null, menu: slots.menu?.story } : {}),
+  })
 }
 
 async function directory(payload: Payload, sitemap: boolean) {
@@ -163,6 +199,7 @@ async function detail(payload: Payload, slug: string, assets?: Assets) {
       where: { and: [published, { id: { equals: record.article } }] },
       select: {
         ...fields,
+        related: true,
         gallery: true,
         noIndex: true,
         seoTitle: true,
@@ -177,21 +214,31 @@ async function detail(payload: Payload, slug: string, assets?: Assets) {
   ).docs
   if (!doc) return missing()
   if (doc.slug !== slug) return moved("/journal/" + doc.slug)
-  return json(article(doc, assets))
+  const story = article(doc, assets)
+  if (assets) return json(null)
+  const ids = (doc.related || [])
+    .map(relationshipID)
+    .filter((id): id is number => !!id && id !== doc.id)
+  const related = await selectedCards(payload, ids, doc.id)
+  return json({ ...story, related: related.map((item) => item.story) })
 }
 
 async function serve(request: Request, resource: string[]) {
   const [name, slug, key] = resource
   const query = new URL(request.url).searchParams
-  const allowed = name === "journal" && !slug ? ["category", "subcategory", "page", "limit"] : []
+  const allowed =
+    name === "journal" && !slug ? ["category", "subcategory", "page", "limit", "curated"] : []
   for (const field of query.keys())
     if (!allowed.includes(field) || query.getAll(field).length !== 1) return invalid()
   if (resource.length > 3 || resource.some((s) => s.length > 120 || !slugPattern.test(s)))
     return missing()
   const payload = await getPayload({ config })
   if (!slug) {
-    if (name === "journal" || name === "featured")
-      return listing(payload, query, name === "featured")
+    if (name === "journal") return listing(payload, query)
+    if (name === "featured") {
+      const { lead, menu, selection } = await features(payload)
+      return json({ article: lead?.story ?? null, menu: menu?.story ?? null, selection })
+    }
     if (name === "categories" || name === "sitemap") return directory(payload, name === "sitemap")
     if (name === "placements") {
       const result = await payload.find({

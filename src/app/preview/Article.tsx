@@ -1,6 +1,8 @@
 import { RichText, type JSXConvertersFunction } from "@payloadcms/richtext-lexical/react"
 import type { ReactNode } from "react"
 import type { Media, Post } from "../../payload-types"
+import { action } from "../../editorialLinks"
+import { site } from "../../seo/defaults"
 function Photograph({
   image,
   hero = false,
@@ -44,8 +46,41 @@ function link(url: unknown, children: ReactNode) {
   )
 }
 
+function button({ node }: { node: { fields: unknown } }) {
+  const link = action(node.fields)
+  if (!link) return <p>Complete this link before publishing.</p>
+  return (
+    <p>
+      <a
+        className="journal-action"
+        target="_blank"
+        rel="noopener noreferrer"
+        href={new URL(link.href, site).href}
+      >
+        {link.label} ↗
+      </a>
+    </p>
+  )
+}
 const converters: JSXConvertersFunction = ({ defaultConverters }) => ({
   ...defaultConverters,
+  blocks: { callToAction: button, watchLink: button },
+  table: ({ node, nodesToJSX }) => (
+    <div className="journal-table">
+      <table>
+        <tbody>{nodesToJSX({ nodes: node.children })}</tbody>
+      </table>
+    </div>
+  ),
+  tablerow: ({ node, nodesToJSX }) => <tr>{nodesToJSX({ nodes: node.children })}</tr>,
+  tablecell: ({ node, nodesToJSX }) => {
+    const Tag = node.headerState ? "th" : "td"
+    return (
+      <Tag rowSpan={node.rowSpan} colSpan={node.colSpan}>
+        {nodesToJSX({ nodes: node.children })}
+      </Tag>
+    )
+  },
   link: ({ node, nodesToJSX }) => link(node.fields?.url, nodesToJSX({ nodes: node.children })),
   autolink: ({ node, nodesToJSX }) => link(node.fields?.url, nodesToJSX({ nodes: node.children })),
   upload: ({ node }) =>

@@ -4,6 +4,8 @@ import { articleImages } from "./articleImages"
 import { articleActions, checkWorkflow } from "./workflow"
 import { checkCanonical, seoFields } from "./seo"
 import { slugFromTitle } from "../seo/defaults"
+import { validateActions } from "./blocks"
+import { liveArticles, requirePublished } from "./curation"
 
 const staffOrOwnDraft: Access = ({ req: { user } }) => {
   if (!user) return false
@@ -85,6 +87,12 @@ export const posts: CollectionConfig = {
           data._status = "draft"
         }
         const merged = { ...originalDoc, ...data }
+        if (data._status === "published") validateActions(merged.content?.root)
+        if (merged.related?.length && (data._status === "published" || data.related)) {
+          if (!Array.isArray(merged.related) || merged.related.length > 2)
+            throw new APIError("Choose up to two related articles.", 400)
+          await requirePublished(req, merged.related, originalDoc?.id)
+        }
         checkCanonical(merged.canonicalURL, req)
         await checkPath(req, merged.slug, "posts", originalDoc?.id)
         data.imageReferences = await articleImages(merged, req)
@@ -191,6 +199,22 @@ export const posts: CollectionConfig = {
       },
     },
     { name: "content", type: "richText", required: true },
+    {
+      name: "related",
+      label: "Related articles",
+      type: "relationship",
+      relationTo: "posts",
+      hasMany: true,
+      maxRows: 2,
+      maxDepth: 1,
+      access: { create: editorial, update: editorial, read: editorial },
+      filterOptions: ({ id }) =>
+        id ? { and: [liveArticles, { id: { not_equals: id } }] } : liveArticles,
+      admin: {
+        description:
+          "Choose up to two published stories in display order. Leave empty for the latest two other stories.",
+      },
+    },
     ...seoFields,
     {
       name: "gallery",

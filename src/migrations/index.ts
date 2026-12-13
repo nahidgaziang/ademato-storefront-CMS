@@ -5,6 +5,7 @@ import * as migration_20261212_184456_article_workflow from './20261212_184456_a
 import * as migration_20261213_092305_journal_import from './20261213_092305_journal_import';
 import * as migration_20261213_093353_website_images from './20261213_093353_website_images';
 import * as migration_20261213_095005_article_seo from './20261213_095005_article_seo';
+import * as migration_20261213_164705_editorial_curation from './20261213_164705_editorial_curation';
 
 export const migrations = [
   {
@@ -40,6 +41,11 @@ export const migrations = [
   {
     up: migration_20261213_095005_article_seo.up,
     down: migration_20261213_095005_article_seo.down,
-    name: '20261213_095005_article_seo'
+    name: '20261213_095005_article_seo',
+  },
+  {
+    up: migration_20261213_164705_editorial_curation.up,
+    down: migration_20261213_164705_editorial_curation.down,
+    name: '20261213_164705_editorial_curation'
   },
 ];

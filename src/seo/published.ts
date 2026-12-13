@@ -1,5 +1,5 @@
 import config from "@payload-config"
-import { getPayload, type Where } from "payload"
+import { getPayload } from "payload"
 import { headers } from "next/headers"
 import { cache } from "react"
 import { notFound, permanentRedirect } from "next/navigation"
@@ -7,7 +7,7 @@ import { retired } from "../collections/journal"
 import type { Post } from "../payload-types"
 import { journal, resolveCopy, site } from "./defaults"
 
-export const published: Where = { _status: { equals: "published" }, archivedAt: { exists: false } }
+export { liveArticles as published } from "../collections/curation"
 
 export async function staff() {
   const payload = await getPayload({ config })

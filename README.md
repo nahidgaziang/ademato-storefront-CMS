@@ -1,6 +1,6 @@
 # Ademato Editorial
 
-Standalone CMS for evaluating the Journal workflow. It runs on Next.js, Payload and PostgreSQL. Publishing changes the article state inside this CMS. There is no connection to the public storefront, inventory or production infrastructure.
+Standalone CMS for evaluating the Journal workflow. It runs on Next.js, Payload and PostgreSQL. Publishing updates only the local CMS and isolated reader. The optional watch search refresh reads the public sitemap. No inventory or production credentials are needed.
 
 ## Local setup
 
@@ -28,9 +28,10 @@ Send server-side GET requests under `/api/storefront/` with `Authorization: Bear
 | Path | Published data |
 | --- | --- |
 | `journal` | Newest-first cards. Optional `page`, `limit` (1–50), `category` and `subcategory` slug filters. |
-| `journal/{slug}` | Article, formatted body, byline, gallery and SEO. A former slug returns 308 with a storefront-relative location. Missing and withdrawn stories return 404. |
+| `journal?curated=1` | The first page includes the lead separately. All pages exclude it from the newest-first cards and include the editorial menu pick. Use without topic filters. |
+| `journal/{slug}` | Article, formatted body, byline, gallery, SEO and ordered related cards. A former slug returns 308 with a storefront-relative location. Missing and withdrawn stories return 404. |
 | `categories` | Topics represented by published stories. |
-| `featured` | Latest published card or null until editorial selection is connected. |
+| `featured` | Lead card in `article`, editorial menu card in `menu` and lead selection mode in `selection` (manual or latest). Cards are null if nothing is published. |
 | `placements` | Published image selections and optional mobile overrides. |
 | `sitemap` | Self-canonical, indexable articles and their topic addresses with modification dates. |
 
@@ -56,6 +57,20 @@ Automatic password reset email is disabled during evaluation. Keep an administra
 
 The dashboard shows **Published · unpublished changes** while an older version is still live. A schedule appears alongside the current publication state. Dashboard dates are UTC. A saved slug is reserved across published articles, latest drafts, categories and retired addresses. A draft can still be saved without a slug.
 
+## Editorial selections and article blocks
+
+Editors and administrators can open **Journal → Featured articles** to choose the Journal lead and editorial menu article independently. Saving updates the isolated reader immediately. An empty slot or a withdrawn pick uses the newest published story. The reader shows the menu pick below the article grid for review.
+
+In an article, editors and administrators can select up to two other published stories under **Related articles**. Publish the revision to apply the new order. An empty list uses the two newest other stories. Withdrawn selections are omitted from delivery. Replace or clear them before republishing.
+
+Type `/` on an empty line in the article body and choose a block.
+
+- **Table** uses Payload's experimental table editor. Check headers, merged cells and scrolling on a narrow screen in preview.
+- **Call to action** accepts button text and a storefront path such as `/shop` or a full HTTPS address.
+- **Watch listing** accepts an Ademato listing URL or a path under `/watches/`. Search by model, reference or SKU when the listing URL includes those terms.
+
+Run `npm run refresh:watch-links` from the CMS directory to build or refresh the local search index from the public sitemap. The ignored `watch-links.json` file contains paths only. Search uses this snapshot until the next manual refresh. Verify the destination and availability before publishing. Pasting a listing URL also works without the snapshot.
+
 ## Import the existing Journal
 
 Run this one-time migration from the CMS directory in an isolated environment. Use a trusted checkout of the original storefront. The command loads its TypeScript Journal modules and Next.js redirect configuration. It needs access to the original AVIF files under `public/optimized`. It never writes to the storefront.
@@ -63,7 +78,7 @@ Run this one-time migration from the CMS directory in an isolated environment. U
 1. Run `npm run migrate`. Back up PostgreSQL and `uploads/` before importing.
 2. Set `JOURNAL_STOREFRONT` to the absolute path of the storefront checkout and `JOURNAL_ADMIN_EMAIL` to the local administrator responsible for the import.
 3. Leave `JOURNAL_APPLY` unset and run `npm run import:journal`. Review the dry run. It checks the original ten articles and cover paths, the featured article, the seeded byline and taxonomy, and the five permanent redirects to `/journal`.
-4. Set `JOURNAL_APPLY=1` in the command environment and run `npm run import:journal`. The import creates published records in the selected CMS database with the original dates at midnight UTC. The public site continues to use its existing content.
+4. Set `JOURNAL_APPLY=1` in the command environment and run `npm run import:journal`. The import creates published records in the selected CMS database with the original dates at midnight UTC. It reuses matching covers from the website media import. The first import initializes the lead from the first source article and the menu pick from the storefront's featured article. Subsequent imports preserve saved choices. The public site continues to use its existing content.
 5. Repeat the command. Expect 10 matched, 0 created and 0 uploaded. Clear `JOURNAL_APPLY`. Check the private previews, including the Q4 article and featured article, against the storefront.
 
 The original article and image paths are immutable import keys. The importer reuses exact matches and stops for review if staff edits, a conflicting slug or a changed original would cause a mismatch. After an interrupted run, correct the reported problem and repeat the command. Completed records are retained. For a full rollback, restore the database and upload directory together from the same backup.

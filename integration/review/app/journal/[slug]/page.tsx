@@ -36,6 +36,37 @@ function render(node: Block): ReactNode {
       return <li>{children}</li>
     case "link":
       return <a href={node.href}>{children}</a>
+    case "action":
+      return (
+        <p>
+          <a
+            className="journal-action"
+            href={new URL(node.href!, "https://www.adematowatches.com").href}
+            target="_blank"
+            rel="noopener noreferrer"
+          >
+            {node.label} ↗
+          </a>
+        </p>
+      )
+    case "table":
+      return (
+        <div className="journal-table">
+          <table>
+            <tbody>{children}</tbody>
+          </table>
+        </div>
+      )
+    case "tablerow":
+      return <tr>{children}</tr>
+    case "tablecell": {
+      const Cell = node.header ? "th" : "td"
+      return (
+        <Cell colSpan={node.colSpan} rowSpan={node.rowSpan}>
+          {children}
+        </Cell>
+      )
+    }
     case "list":
       return node.tag === "ol" ? <ol>{children}</ol> : <ul>{children}</ul>
     case "heading":
@@ -75,6 +106,16 @@ export default async function Reader({ params }: { params: Promise<{ slug: strin
           {story.gallery.map((image, i) => (
             <Fragment key={i}>{photo(image)}</Fragment>
           ))}
+          {!!story.related?.length && (
+            <aside className="related">
+              <p className="eyebrow">Related articles</p>
+              {story.related.map((item) => (
+                <a key={item.slug} href={"/journal/" + item.slug}>
+                  {item.title} →
+                </a>
+              ))}
+            </aside>
+          )}
         </>
       )}
     </>

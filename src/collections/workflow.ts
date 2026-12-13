@@ -111,6 +111,7 @@ function action(name: "copy" | "archive" | "restore"): Endpoint {
             slug: prefix + "-copy-" + randomUUID().slice(0, 8),
             excerpt,
             readingMinutes: source.readingMinutes,
+            ...(editorial({ req }) ? { related: source.related } : {}),
             content,
             author,
             category,

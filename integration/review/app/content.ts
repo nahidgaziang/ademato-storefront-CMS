@@ -46,12 +46,17 @@ export type Block = {
   type: string
   tag?: string
   href?: string
+  label?: string
+  watch?: boolean
+  colSpan?: number
+  rowSpan?: number
+  header?: boolean
   format?: number
   text?: string
   image?: ImageData
   children?: Block[]
 }
-export type Story = Card & { content: Block[]; gallery: ImageData[] }
+export type Story = Card & { content: Block[]; gallery: ImageData[]; related: Card[] }
 export function date(value: string) {
   return new Date(value).toLocaleDateString("en-US", {
     year: "numeric",

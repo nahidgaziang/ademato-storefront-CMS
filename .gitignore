@@ -7,3 +7,5 @@ next-env.d.ts
 *.log
 coverage/
 /uploads/
+/watch-links.json
+/watch-links.json.*.tmp

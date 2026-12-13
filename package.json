@@ -15,6 +15,7 @@
     "create-admin": "payload run scripts/create-admin.ts",
     "import:journal": "payload run scripts/import-journal.ts",
     "import:placements": "payload run scripts/import-placements.ts",
+    "refresh:watch-links": "node scripts/refresh-watch-links.mjs",
     "migrate": "payload migrate",
     "generate": "payload generate:types && payload generate:importmap",
     "test": "node --test tests/*.test.mjs"

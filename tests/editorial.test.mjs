@@ -173,7 +173,9 @@ test("Storefront delivery follows publication, revisions, redirects and withdraw
   assert.equal(cards.items[0]?.title, title)
   assert.ok(!("content" in cards.items[0]))
   assert.ok(!(await get("journal?category=know-your-rolex")).items.some((d) => d.slug === slug))
-  assert.equal((await get("featured")).article.slug, slug)
+  const featured = await get("featured")
+  if (featured.selection === "latest") assert.equal(featured.article.slug, slug)
+  else assert.equal(featured.selection, "manual")
   assert.ok((await get("categories")).items.some((d) => d.slug === "the-market"))
   const doc = await get(route)
   assert.equal(doc.content[0].children[0].text, "Journal test paragraph")
@@ -213,6 +215,122 @@ test("Storefront delivery follows publication, revisions, redirects and withdraw
     assert.equal((await fetch(viewer + "/" + route + "-next")).status, 404)
     assert.equal((await fetch(viewer + current)).status, 404)
   }
+})
+
+test("Editors curate live stories, tables, action buttons and watch links", async (t) => {
+  const key = process.env.STOREFRONT_READ_TOKEN
+  if (!key) return t.skip("Set the test read token.")
+  const { token } = await login(email, password)
+  const get = async (route) => {
+    const res = await fetch(base + "/api/storefront/" + route, {
+      headers: { authorization: "Bearer " + key },
+    })
+    assert.equal(res.status, 200)
+    return res.json()
+  }
+  const globalPath = "globals/featured"
+  await api(globalPath, { expected: denied })
+  const initial = await api(globalPath + "?depth=0", { token })
+  const select = (lead, menu, expected = [200]) =>
+    api(globalPath, { token, method: "POST", data: { lead, menu }, expected })
+  const created = []
+  t.after(async () => {
+    await select(initial.lead ?? null, initial.menu ?? null)
+    for (const id of created.reverse()) await api("posts/" + id, { token, method: "DELETE" })
+  })
+  const bySlug = async (name, slug) =>
+    (await api(name + "?where[slug][equals]=" + slug, { token })).docs[0].id
+  const template = {
+    title: "Reference guide",
+    excerpt: "Collectors’ notes",
+    content,
+    author: await bySlug("authors", "ademato-editorial"),
+    category: await bySlug("categories", "the-market"),
+    subcategory: await bySlug("subcategories", "market-updates"),
+  }
+  async function create(published) {
+    const { doc } = await api("posts" + (published ? "" : "?draft=true"), {
+      token,
+      method: "POST",
+      data: {
+        ...template,
+        slug: "guide-" + randomUUID(),
+        _status: published ? "published" : "draft",
+      },
+    })
+    created.push(doc.id)
+    return doc
+  }
+  const a = await create(true),
+    b = await create(true),
+    c = await create(false)
+  await select(c.id, b.id, [400])
+  await select(a.id, b.id)
+  assert.equal((await get("featured")).menu.slug, b.slug)
+  const curated = await get("journal?curated=1")
+  assert.equal(curated.lead.slug, a.slug)
+  assert.ok(!curated.items.find((item) => item.slug === a.slug))
+  const publish = (data, expected = [200]) =>
+    api("posts/" + a.id, {
+      token,
+      method: "PATCH",
+      data: { ...data, _status: "published" },
+      expected,
+    })
+  await publish({ related: [a.id] }, [400])
+  await publish({ related: [c.id] }, [400])
+  const button = (blockType, href) => ({
+    type: "block",
+    version: 2,
+    format: "",
+    fields: { blockType, label: "See details", href },
+  })
+  const body = (...children) => ({ root: { ...content.root, children } })
+  await publish({ content: body(button("watchLink", "https://other.example/watches/test")) }, [400])
+  await publish({ content: body(button("callToAction", "javascript:alert(1)")) }, [400])
+  const cell = {
+    type: "tablecell",
+    version: 1,
+    headerState: 1,
+    colSpan: 1,
+    rowSpan: 1,
+    children: content.root.children,
+  }
+  const table = {
+    type: "table",
+    version: 1,
+    children: [{ type: "tablerow", version: 1, children: [cell, { ...cell, headerState: 0 }] }],
+  }
+  const watch = "/watches/rolex-datejust-AD-TEST"
+  await publish({
+    related: [b.id],
+    content: body(
+      table,
+      button("callToAction", "/shop"),
+      button("watchLink", "https://www.adematowatches.com" + watch)
+    ),
+  })
+  const live = await get("journal/" + a.slug)
+  assert.deepEqual(
+    live.related.map((x) => x.slug),
+    [b.slug]
+  )
+  assert.equal(live.content[0].children[0].children[0].header, true)
+  assert.equal(live.content[1].href, "/shop")
+  assert.equal(live.content[2].href, watch)
+  const views = [await preview(a.id, token)]
+  if (process.env.STOREFRONT_TEST_ORIGIN)
+    views.push(
+      await (await fetch(process.env.STOREFRONT_TEST_ORIGIN + "/journal/" + a.slug)).text()
+    )
+  for (const page of views) {
+    assert.match(page, /<table/)
+    assert.ok(page.includes('href="https://www.adematowatches.com' + watch + '"'))
+    assert.ok(page.includes('href="https://www.adematowatches.com/shop"'))
+  }
+  await api("posts/" + b.id + "/archive", { token, method: "POST" })
+  assert.notEqual((await get("featured")).menu?.slug, b.slug)
+  assert.ok(!(await get("journal/" + a.slug)).related.some((item) => item.slug === b.slug))
 })
 
 test("Published SEO, private social images, sitemap visibility and redirect history", async (t) => {
@@ -396,6 +514,13 @@ test("Editorial roles, draft ownership and published revisions", async (t) => {
   }
   const editor = await staff("editor")
   const author = await staff("contributor")
+  await api("globals/featured", { token: author.token, expected: denied })
+  await api("globals/featured", {
+    token: author.token,
+    method: "POST",
+    data: { lead: null },
+    expected: denied,
+  })
   const other = await staff("contributor")
   const lookup = async (collection, slug) => {
     const { docs } = await api(collection + "?depth=0&where[slug][equals]=" + slug, {

@@ -1,4 +1,5 @@
 import { site } from "./defaults"
+import { action } from "../editorialLinks"
 
 const stop = new Set(
   "the and for with from that this into when what which how why where your their these those there are not more than watch watches will have they has you its about can our was".split(
@@ -16,6 +17,11 @@ export function analyze(content: unknown, title: string) {
   function visit(node: unknown): string {
     if (!node || typeof node !== "object") return ""
     if ("type" in node) {
+      if (node.type === "block" && "fields" in node) {
+        const button = action(node.fields)
+        if (button?.href.startsWith("/")) links.push(button.href)
+        return ""
+      }
       if (node.type === "heading") {
         const next = Number("tag" in node && String(node.tag).slice(1))
         if (next < 2 || next > level + 1 || next > 6) hierarchy = false

@@ -4,6 +4,8 @@ import {
   FixedToolbarFeature,
   HeadingFeature,
   UploadFeature,
+  BlocksFeature,
+  EXPERIMENTAL_TableFeature,
 } from "@payloadcms/richtext-lexical"
 import { buildConfig } from "payload"
 import sharp from "sharp"
@@ -12,6 +14,8 @@ import { users } from "./collections/users"
 import { posts } from "./collections/posts"
 import { placements } from "./collections/placements"
 import { journalPaths } from "./collections/seo"
+import { featured } from "./collections/curation"
+import { editorialBlocks } from "./collections/blocks"
 import { authors, categories, subcategories } from "./collections/journal"
 
 const secret = process.env.PAYLOAD_SECRET
@@ -51,6 +55,7 @@ export default buildConfig({
   db: postgresAdapter({ pool: { connectionString: database }, push: false }),
   sharp,
   upload: { limits: { fileSize: maxUploadBytes, files: 1 }, abortOnLimit: true },
+  globals: [featured],
   collections: [
     users(origin.protocol === "https:"),
     posts,
@@ -69,6 +74,8 @@ export default buildConfig({
       ),
       HeadingFeature({ enabledHeadingSizes: ["h2", "h3", "h4", "h5", "h6"] }),
       UploadFeature({ enabledCollections: ["media"] }),
+      EXPERIMENTAL_TableFeature(),
+      BlocksFeature({ blocks: editorialBlocks }),
       FixedToolbarFeature(),
     ],
   }),

@@ -77,6 +77,7 @@ export async function Dashboard({
           <h1>{own ? "My drafts" : "Journal"}</h1>
         </div>
         <div className="journal-heading" style={{ margin: 0 }}>
+          {!own && <Link href="/admin/globals/featured">Featured articles</Link>}
           {!own && <Link href="/admin/collections/placements">Website images</Link>}
           {!own && <Link href="/preview/journal">Journal SEO</Link>}
           <Link className="journal-create" href={path + "/create"}>

@@ -1,3 +1,10 @@
+.journal-table{overflow-x:auto;margin:2rem 0}
+.journal-table table{border-collapse:collapse;width:100%;font:400 16px/1.5 Inter,sans-serif}
+.journal-table :is(td,th){padding:.75rem;border:1px solid #c6bfae;min-width:7rem;text-align:left}
+.journal-table th{background:#eae6db}
+.journal-table p{margin:0;font:inherit}
+article a.journal-action{display:inline-block;background:#0b2a1e;color:#f7f4ef;border-radius:3px;text-decoration:none;padding:.85rem 1.4rem;font:500 15px/1.4 Inter,sans-serif}
+article a.journal-action:hover{background:#24523e}
 .seo-notice,.seo-list {
   width:min(92%, 780px);
   margin:1.25rem auto;
