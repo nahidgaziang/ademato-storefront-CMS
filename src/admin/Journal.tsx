@@ -45,10 +45,30 @@ export async function Dashboard({
   })
   const path = "/admin/collections/posts"
   const own = req.user.role === "contributor"
-  const scheduled = await scheduledArticles(
-    req,
-    feed.docs.map(({ id }) => id)
-  )
+  const ids = feed.docs.map(({ id }) => id)
+  const scheduled = await scheduledArticles(req, ids)
+  // First publication is retained after withdrawal, so check the current live rows.
+  const live = new Set<number>()
+  if (!own && ids.length) {
+    const published = await req.payload.find({
+      collection: "posts",
+      req,
+      overrideAccess: false,
+      draft: false,
+      depth: 0,
+      pagination: false,
+      select: { _status: true },
+      where: { id: { in: ids }, _status: { equals: "published" } },
+    })
+    for (const doc of published.docs) live.add(doc.id)
+  }
+  function status(article: (typeof feed.docs)[number]) {
+    if (article.archivedAt) return "Archived"
+    const pending = scheduled.has(article.id)
+    if (!live.has(article.id)) return pending ? "Scheduled" : "Draft"
+    const label = article._status === "draft" ? "Published · unpublished changes" : "Published"
+    return pending ? label + " · scheduled" : label
+  }
   return (
     <main className="journal">
       <header>
@@ -75,17 +95,9 @@ export async function Dashboard({
             <li key={article.id}>
               <Link href={path + "/" + article.id}>
                 <strong>{article.title || "Untitled article"}</strong>
-                <span className="journal-status">
-                  {article.archivedAt
-                    ? "Archived"
-                    : scheduled.has(article.id)
-                      ? "Scheduled"
-                      : article._status === "published"
-                        ? "Published"
-                        : "Draft"}
-                </span>
+                <span className="journal-status">{status(article)}</span>
                 <time dateTime={article.updatedAt}>
-                  {dateFormat.format(new Date(article.updatedAt))}
+                  {dateFormat.format(new Date(article.updatedAt))} UTC
                 </time>
               </Link>
             </li>

@@ -73,8 +73,8 @@ export const posts: CollectionConfig = {
           }
           data._status = "draft"
         }
-        await checkPath(req, data.slug, "categories")
         const merged = { ...originalDoc, ...data }
+        await checkPath(req, merged.slug, "posts", originalDoc?.id)
         data.imageReferences = await articleImages(merged, req)
         const category = relationshipID(merged.category)
         const subcategory = relationshipID(merged.subcategory)

@@ -41,6 +41,17 @@ async function preview(id, token, expected = 200) {
   return response.text()
 }
 const login = (email, password) => api("users/login", { method: "POST", data: { email, password } })
+
+async function dashboardStatus(token, id, expected) {
+  const response = await fetch(base + "/admin", {
+    headers: { authorization: "JWT " + token },
+    redirect: "error",
+  })
+  const html = await response.text()
+  const row = html.split('href="/admin/collections/posts/' + id + '"')[1]?.split("</a>")[0]
+  assert.ok(row, "Missing dashboard row for article " + id)
+  assert.ok(row.includes('class="journal-status">' + expected + "</span>"), row)
+}
 const content = {
   root: {
     type: "root",
@@ -207,6 +218,22 @@ test("Editorial roles, draft ownership and published revisions", async (t) => {
   })
   assert.equal(assigned.author, bylineId)
   assert.equal(assigned.subcategory, topic.id)
+  await dashboardStatus(editor.token, articleId, "Draft")
+  await api(path + "?draft=true", {
+    method: "PATCH",
+    token: author.token,
+    data: { category: unrelated.category, subcategory: topic.id },
+    expected: [400],
+  })
+  for (const status of ["draft", "published"]) {
+    const conflict = await api("posts" + (status === "draft" ? "?draft=true" : ""), {
+      method: "POST",
+      token: status === "draft" ? other.token : editor.token,
+      data: { ...data, _status: status },
+      expected: [400],
+    })
+    assert.match(conflict.errors[0].message, /slug is already in use/)
+  }
   await api("authors/" + bylineId, { method: "DELETE", token: editor.token, expected: [409] })
   await api("categories/" + category.id, { method: "DELETE", token: editor.token, expected: [409] })
   await api("subcategories/" + topic.id, {
@@ -246,6 +273,7 @@ test("Editorial roles, draft ownership and published revisions", async (t) => {
     data: { ...data, _status: "published" },
   })
   assert.equal(live._status, "published")
+  await dashboardStatus(editor.token, articleId, "Published")
   assert.ok(live.publishedAt)
   await api("authors/" + bylineId, { method: "DELETE", token: editor.token, expected: [409] })
   await api(path + "?draft=true", {
@@ -254,16 +282,26 @@ test("Editorial roles, draft ownership and published revisions", async (t) => {
     data: { title: "Changed" },
     expected: denied,
   })
+  const revisionSlug = "revision-" + randomUUID()
   await api(path + "?draft=true", {
     method: "PATCH",
     token: editor.token,
-    data: { _status: "draft", title: "Next revision" },
+    data: { _status: "draft", title: "Next revision", slug: revisionSlug },
   })
+  await dashboardStatus(editor.token, articleId, "Published · unpublished changes")
   assert.equal((await api(path, { token: editor.token })).title, "Field notes")
   assert.equal((await api(path + "?draft=true", { token: editor.token })).title, "Next revision")
   assert.match(await preview(articleId, editor.token), /Next revision/)
   const copy = await api(path + "/copy", { method: "POST", token: editor.token })
   copyId = copy.id
+  for (const slug of [data.slug, revisionSlug]) {
+    await api("posts/" + copyId + "?draft=true", {
+      method: "PATCH",
+      token: editor.token,
+      data: { slug, _status: "draft" },
+      expected: [400],
+    })
+  }
   const duplicate = await api("posts/" + copyId + "?draft=true&depth=0", { token: editor.token })
   assert.equal(duplicate.title, "Copy of Next revision")
   assert.notEqual(duplicate.slug, data.slug)
@@ -272,6 +310,7 @@ test("Editorial roles, draft ownership and published revisions", async (t) => {
   assert.ok(!duplicate.publishedAt && !duplicate.archivedAt)
   await api(path + "/archive", { method: "POST", token: editor.token })
   const archived = await api(path, { token: editor.token })
+  await dashboardStatus(editor.token, articleId, "Archived")
   assert.ok(archived.archivedAt)
   assert.equal(archived._status, "draft")
   assert.equal(archived.title, "Next revision")
@@ -283,6 +322,7 @@ test("Editorial roles, draft ownership and published revisions", async (t) => {
   })
   await api(path + "/restore", { method: "POST", token: editor.token })
   const restored = await api(path, { token: editor.token })
+  await dashboardStatus(editor.token, articleId, "Draft")
   assert.ok(!restored.archivedAt)
   assert.equal(restored._status, "draft")
   assert.equal(

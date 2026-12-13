@@ -1,10 +1,12 @@
 import {
   APIError,
+  ValidationError,
   type Access,
   type CollectionConfig,
   type PayloadRequest,
   type TextField,
 } from "payload"
+import { sql, type PostgresAdapter } from "@payloadcms/db-postgres"
 
 export const editorial = ({ req: { user } }: { req: PayloadRequest }) =>
   user?.role === "administrator" || user?.role === "editor"
@@ -30,7 +32,7 @@ export function slugField(): TextField {
 }
 
 // Top-level categories and articles share the same /journal/<slug> route.
-const retired = new Set([
+export const retired = new Set([
   "rolex-daytona-investment-guide",
   "patek-philippe-nautilus-history",
   "audemars-piguet-royal-oak-collectors",
@@ -38,24 +40,49 @@ const retired = new Set([
   "care-and-maintenance-protecting-your-timepiece",
 ])
 
-export async function checkPath(req: PayloadRequest, slug: unknown, other: "posts" | "categories") {
+export async function checkPath(
+  req: PayloadRequest,
+  slug: unknown,
+  collection: "posts" | "categories",
+  articleID?: number
+) {
   if (typeof slug !== "string" || !slug) return
-  if (retired.has(slug)) throw new APIError("This address is reserved for a previous article.", 400)
-  const exists = async (draft: boolean) =>
+  function invalid(message: string): never {
+    const error = new ValidationError({ req, collection, errors: [{ path: "slug", message }] })
+    // Production REST responses can omit the nested field errors.
+    error.message = message
+    throw error
+  }
+  if (retired.has(slug)) invalid("This address is reserved for a previous article.")
+  // Draft edits live in the versions table. Serialize simultaneous claims across
+  // both tables and categories until Payload commits the current transaction.
+  const db = req.payload.db as Pick<PostgresAdapter, "sessions">
+  const tx = req.transactionID && db.sessions[await req.transactionID]?.db
+  if (tx && "execute" in tx) {
+    await tx.execute(sql`SELECT pg_advisory_xact_lock(2421, hashtext(${slug}))`)
+  }
+  const exists = async (target: "categories" | "posts", draft = false) =>
     (
       await req.payload.find({
-        collection: other,
+        collection: target,
         req,
         draft,
-        where: { slug: { equals: slug } },
+        where: {
+          slug: { equals: slug },
+          ...(target === "posts" && articleID ? { id: { not_equals: articleID } } : {}),
+        },
         limit: 1,
         depth: 0,
         select: { slug: true },
         overrideAccess: true,
       })
     ).docs.length > 0
-  if ((await exists(false)) || (other === "posts" && (await exists(true)))) {
-    throw new APIError("This Journal address is already used by an article or category.", 400)
+  if (
+    (collection === "posts" && await exists("categories")) ||
+    await exists("posts") ||
+    await exists("posts", true)
+  ) {
+    invalid("This slug is already in use by another article, draft or category. Choose a different slug.")
   }
 }
 
@@ -119,7 +146,7 @@ export const categories: CollectionConfig = {
   hooks: {
     beforeChange: [
       async ({ req, data }) => {
-        await checkPath(req, data.slug, "posts")
+        await checkPath(req, data.slug, "categories")
         return data
       },
     ],

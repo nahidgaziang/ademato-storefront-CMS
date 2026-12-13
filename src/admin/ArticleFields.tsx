@@ -1,8 +1,8 @@
 "use client"
 
-import { RelationshipField, useField, useFormFields } from "@payloadcms/ui"
+import { RelationshipInput, useField, useFormFields } from "@payloadcms/ui"
 import type { DateFieldClientProps, RelationshipFieldClientProps } from "payload"
-import { useEffect, useRef } from "react"
+import { useEffect, useMemo, useRef } from "react"
 
 export function FirstPublished({ path }: DateFieldClientProps) {
   const { value } = useField<string | null>({ path })
@@ -25,10 +25,22 @@ export function FirstPublished({ path }: DateFieldClientProps) {
   )
 }
 
-export function Subcategory(props: RelationshipFieldClientProps) {
-  const category = useFormFields(([fields]) => fields.category?.value)
+const topics = ["subcategories"]
+
+export function Subcategory({ path, field, readOnly }: RelationshipFieldClientProps) {
+  const category = useFormFields(([fields]) => fields.category?.value as number | null)
   const previous = useRef(category)
-  const { setValue } = useField({ path: props.path })
+  const { value, setValue, disabled, showError, customComponents } = useField<number | null>({
+    path,
+    validate: (id) => Boolean(id) || "Choose a subcategory.",
+  })
+  // The server form's filterOptions can still refer to the previous category.
+  // Bind the request to the current selection and discard the old picker and its requests.
+  const filter = useMemo(() => ({ subcategories: { category: { equals: category } } }), [category])
+  const selected = useMemo(
+    () => value && previous.current === category ? { relationTo: "subcategories" as const, value } : null,
+    [category, value]
+  )
   useEffect(() => {
     if (previous.current !== category) {
       previous.current = category
@@ -36,5 +48,21 @@ export function Subcategory(props: RelationshipFieldClientProps) {
     }
   }, [category, setValue])
   if (!category) return <p className="article-hint">Choose a category to see its subcategories.</p>
-  return <RelationshipField {...props} />
+  return (
+    <RelationshipInput
+      key={category}
+      path={path}
+      label={field.label}
+      required={field.required}
+      readOnly={readOnly || disabled}
+      showError={showError}
+      Error={customComponents?.Error}
+      relationTo={topics}
+      hasMany={false}
+      filterOptions={filter}
+      formatDisplayedOptions={(groups) => groups.flatMap((group) => group.options || [])}
+      value={selected}
+      onChange={(option) => setValue(option?.value ?? null)}
+    />
+  )
 }

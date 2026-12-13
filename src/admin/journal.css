@@ -88,7 +88,7 @@
 }
 .journal li a {
   display: grid;
-  grid-template-columns: 1fr 7rem 8rem;
+  grid-template-columns: minmax(0, 1fr) minmax(9rem, 30%) auto;
   gap: 1rem;
   align-items: center;
   padding: 1.4rem 0.6rem;
