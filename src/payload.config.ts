@@ -11,6 +11,7 @@ import { media, maxUploadBytes } from "./collections/media"
 import { users } from "./collections/users"
 import { posts } from "./collections/posts"
 import { placements } from "./collections/placements"
+import { journalPaths } from "./collections/seo"
 import { authors, categories, subcategories } from "./collections/journal"
 
 const secret = process.env.PAYLOAD_SECRET
@@ -53,6 +54,7 @@ export default buildConfig({
   collections: [
     users(origin.protocol === "https:"),
     posts,
+    journalPaths,
     media,
     placements,
     authors,

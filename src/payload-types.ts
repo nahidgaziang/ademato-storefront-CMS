@@ -69,6 +69,7 @@ export interface Config {
   collections: {
     users: User;
     posts: Post;
+    'journal-paths': JournalPath;
     media: Media;
     placements: Placement;
     authors: Author;
@@ -84,6 +85,7 @@ export interface Config {
   collectionsSelect: {
     users: UsersSelect<false> | UsersSelect<true>;
     posts: PostsSelect<false> | PostsSelect<true>;
+    'journal-paths': JournalPathsSelect<false> | JournalPathsSelect<true>;
     media: MediaSelect<false> | MediaSelect<true>;
     placements: PlacementsSelect<false> | PlacementsSelect<true>;
     authors: AuthorsSelect<false> | AuthorsSelect<true>;
@@ -199,6 +201,44 @@ export interface Post {
     };
     [k: string]: unknown;
   };
+  focusKeyword?: string | null;
+  /**
+   * Separate phrases with commas. Used for editorial checks only.
+   */
+  secondaryKeywords?: string | null;
+  /**
+   * Defaults to the article title followed by | Ademato Journal.
+   */
+  seoTitle?: string | null;
+  /**
+   * Leave blank to use the excerpt.
+   */
+  metaDescription?: string | null;
+  /**
+   * Leave blank to follow the slug automatically. Overrides must use https://www.adematowatches.com/journal/article-slug.
+   */
+  canonicalURL?: string | null;
+  /**
+   * The published article can still be opened by URL.
+   */
+  noIndex?: boolean | null;
+  /**
+   * Uses the SEO title override or the article title.
+   */
+  socialTitle?: string | null;
+  /**
+   * Defaults to the meta description.
+   */
+  socialDescription?: string | null;
+  /**
+   * Defaults to the cover. Preview size is 1200 × 630 px.
+   */
+  socialImage?: (number | null) | Media;
+  /**
+   * Leave blank to use the photograph’s library description.
+   */
+  socialAlt?: string | null;
+  publicModifiedAt?: string | null;
   /**
    * Select and arrange additional photographs in display order.
    */
@@ -349,6 +389,19 @@ export interface Subcategory {
   createdAt: string;
 }
 /**
+ * Current and previous article addresses. Old addresses redirect to the latest published slug.
+ *
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "journal-paths".
+ */
+export interface JournalPath {
+  id: number;
+  slug: string;
+  article: number | Post;
+  updatedAt: string;
+  createdAt: string;
+}
+/**
  * This interface was referenced by `Config`'s JSON-Schema
  * via the `definition` "placements".
  */
@@ -493,6 +546,10 @@ export interface PayloadLockedDocument {
         value: number | Post;
       } | null)
     | ({
+        relationTo: 'journal-paths';
+        value: number | JournalPath;
+      } | null)
+    | ({
         relationTo: 'media';
         value: number | Media;
       } | null)
@@ -591,6 +648,17 @@ export interface PostsSelect<T extends boolean = true> {
   excerpt?: T;
   coverImage?: T;
   content?: T;
+  focusKeyword?: T;
+  secondaryKeywords?: T;
+  seoTitle?: T;
+  metaDescription?: T;
+  canonicalURL?: T;
+  noIndex?: T;
+  socialTitle?: T;
+  socialDescription?: T;
+  socialImage?: T;
+  socialAlt?: T;
+  publicModifiedAt?: T;
   gallery?: T;
   imageReferences?: T;
   author?: T;
@@ -601,6 +669,16 @@ export interface PostsSelect<T extends boolean = true> {
   updatedAt?: T;
   createdAt?: T;
   _status?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "journal-paths_select".
+ */
+export interface JournalPathsSelect<T extends boolean = true> {
+  slug?: T;
+  article?: T;
+  updatedAt?: T;
+  createdAt?: T;
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema

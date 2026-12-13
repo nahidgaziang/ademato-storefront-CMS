@@ -95,6 +95,137 @@ test("Private routes reject anonymous readers", async () => {
   assert.match(posts.headers.get("cache-control") || "", /no-store/)
 })
 
+test("Published SEO, private social images, sitemap visibility and redirect history", async (t) => {
+  const { token } = await login(email, password)
+  const read = (url, signed = true) =>
+    fetch(base + "/preview/" + url, {
+      redirect: "manual",
+      headers: signed ? { authorization: "JWT " + token } : {},
+    })
+  const sitemap = async () => {
+    const res = await read("journal/sitemap.xml")
+    assert.equal(res.status, 200)
+    assert.match(res.headers.get("content-type"), /application\/xml/)
+    return res.text()
+  }
+  const find = async (collection, slug) =>
+    (await api(collection + "?where[slug][equals]=" + slug, { token })).docs[0].id
+  const key = randomUUID()
+  const title = "Blue dials " + key
+  const slug = "blue-dials-" + key
+  const url = "https://www.adematowatches.com/journal/" + slug
+  const photo = await upload(
+    token,
+    await sharp({ create: { width: 1300, height: 820, channels: 3, background: "#286080" } })
+      .png()
+      .toBuffer(),
+    "png"
+  )
+  let path
+  t.after(async () => {
+    if (path) await api(path, { token, method: "DELETE" })
+    await api("media/" + photo.id, { token, method: "DELETE" })
+  })
+  const data = {
+    title,
+    excerpt: "Review of blue dials",
+    content,
+    socialImage: photo.id,
+    author: await find("authors", "ademato-editorial"),
+    category: await find("categories", "the-market"),
+    subcategory: await find("subcategories", "market-updates"),
+    _status: "published",
+  }
+  const { doc } = await api("posts", { token, method: "POST", data })
+  path = "posts/" + doc.id
+  assert.equal(doc.slug, slug)
+  assert.ok(doc.publicModifiedAt)
+  const patch = (data, draft = false, expected = [200]) =>
+    api(path + (draft ? "?draft=true" : ""), { token, method: "PATCH", data, expected })
+  const route = "journal/" + slug
+  for (const address of ["journal", route, "journal/sitemap.xml", "social/" + photo.id]) {
+    assert.equal((await read(address, false)).status, 404, address)
+  }
+  await api("journal-paths", { expected: denied })
+  await api("media/" + photo.id, { token, method: "DELETE", expected: [409] })
+  const picture = await read("social/" + photo.id)
+  assert.equal(picture.status, 200)
+  const meta = await sharp(Buffer.from(await picture.arrayBuffer())).metadata()
+  assert.deepEqual([meta.width, meta.height], [1200, 630])
+  const response = await read(route)
+  assert.equal(response.status, 200)
+  assert.match(response.headers.get("x-robots-tag"), /noindex/)
+  const html = await response.text()
+  assert.ok(html.includes("<title>" + title + " | Ademato Journal</title>"))
+  assert.ok(html.includes('rel="canonical" href="' + url + '"'))
+  assert.match(html, /property="og:title" content="Blue dials/)
+  assert.match(html, /name="twitter:card" content="summary_large_image"/)
+  const graph = JSON.parse(html.match(/<script type="application\/ld\+json">(.+?)<\/script>/)[1])[
+    "@graph"
+  ]
+  assert.equal(graph[0]["@type"], "BlogPosting")
+  assert.equal(graph[0].author.name, "Ademato Editorial")
+  assert.equal(graph[0].datePublished, doc.publishedAt)
+  assert.equal(graph[0].dateModified, doc.publicModifiedAt)
+  assert.equal(graph[1]["@type"], "BreadcrumbList")
+  assert.equal(graph[1].itemListElement.at(-1).item, url)
+  const xml = await sitemap()
+  assert.ok(xml.includes("<loc>" + url + "</loc><lastmod>" + doc.publicModifiedAt + "</lastmod>"))
+  assert.match(xml, /journal\/the-market\/market-updates</)
+  await patch({ canonicalURL: "https://example.org/journal/other", _status: "draft" }, true, [400])
+  const next = "changed-" + key
+  await patch({ slug: next, seoTitle: "Draft only", noIndex: true, _status: "draft" }, true)
+  assert.ok((await sitemap()).includes(url))
+  assert.equal((await read("journal/" + next)).status, 404)
+  assert.ok(!(await (await read(route)).text()).includes("Draft only"))
+  await patch({
+    slug: next,
+    seoTitle: "Revised SEO",
+    metaDescription: "Updated snippet",
+    socialTitle: "Sharing title",
+    socialDescription: "Share this story",
+    socialAlt: "Blue watch",
+    noIndex: true,
+    _status: "published",
+  })
+  const redirect = await read(route)
+  assert.equal(redirect.status, 308)
+  assert.equal(new URL(redirect.headers.get("location"), base).pathname, "/preview/journal/" + next)
+  const revised = await (await read("journal/" + next)).text()
+  assert.match(revised, /<title>Revised SEO<\/title>/)
+  assert.match(revised, /property="og:title" content="Sharing title"/)
+  assert.match(revised, /name="description" content="Updated snippet"/)
+  assert.ok(!(await sitemap()).includes(key))
+  await api("categories", {
+    token,
+    method: "POST",
+    data: { name: "Redirect collision", slug },
+    expected: [400],
+  })
+  const last = "final-" + key
+  await patch({
+    slug: last,
+    noIndex: false,
+    canonicalURL: "https://www.adematowatches.com/journal/alternate",
+    title: "Closing </script><script>alert(1)</script>",
+    _status: "published",
+  })
+  assert.equal(
+    new URL((await read(route)).headers.get("location"), base).pathname,
+    "/preview/journal/" + last
+  )
+  assert.ok(!(await sitemap()).includes(key))
+  const safe = await (await read("journal/" + last)).text()
+  assert.ok(!safe.includes("</script><script>alert(1)</script>"))
+  assert.ok(safe.includes("\\u003c/script>"))
+  await patch({ canonicalURL: null, _status: "published" })
+  assert.ok((await sitemap()).includes(last))
+  await api(path + "/archive", { token, method: "POST" })
+  assert.equal((await read(route)).status, 404)
+  assert.equal((await read("journal/" + last)).status, 404)
+  assert.ok(!(await sitemap()).includes(key))
+})
+
 test("Concurrent draft edits cannot reserve the same slug", async (t) => {
   const { token } = await login(email, password)
   const ids = []

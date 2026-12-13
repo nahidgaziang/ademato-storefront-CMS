@@ -12,6 +12,7 @@ export async function articleImages(article: Record<string, unknown>, req: Paylo
   }
 
   if (article.coverImage != null) add(article.coverImage)
+  if (article.socialImage != null) add(article.socialImage)
   if (Array.isArray(article.gallery)) article.gallery.forEach(add)
   function visit(node: unknown) {
     if (!node || typeof node !== "object") return

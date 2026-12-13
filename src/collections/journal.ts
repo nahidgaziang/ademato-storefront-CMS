@@ -80,6 +80,13 @@ export async function checkPath(
   if (tx && "execute" in tx) {
     await tx.execute(sql`SELECT pg_advisory_xact_lock(2421, hashtext(${slug}))`)
   }
+  const history = await req.payload.count({
+    collection: "journal-paths",
+    req,
+    overrideAccess: true,
+    where: { slug: { equals: slug }, ...(articleID ? { article: { not_equals: articleID } } : {}) },
+  })
+  if (history.totalDocs) invalid("This slug is already in use by a published article or redirect.")
   const exists = async (target: "categories" | "posts", draft = false) =>
     (
       await req.payload.find({

@@ -1,3 +1,12 @@
+.seo-notice,.seo-list {
+  width:min(92%, 780px);
+  margin:1.25rem auto;
+}
+.seo-notice,.seo-list small {font-size:14px}
+.seo-list section {padding:1.6rem 0;border-top:1px solid #c6bfae}
+.seo-list section h2 {margin:0}
+.seo-list section p {margin:.4rem 0}
+.seo-list a,.seo-notice a {color:#184c40}
 * {
   box-sizing: border-box;
 }

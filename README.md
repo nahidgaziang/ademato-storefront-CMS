@@ -82,6 +82,21 @@ The command copies the approved AVIF originals into private storage, checks thei
 
 The local Next.js server starts the Payload queue on startup and checks for due events every 15 seconds. Keep the CMS and PostgreSQL running for timely publication. Overdue events are processed after restart. Check the server logs for failed jobs. A production deployment needs a persistent worker or a separate scheduled runner. Publishing here only changes the standalone CMS.
 
+## Search and social sharing
+
+1. Open an article and expand **Search and social sharing (SEO)**. The search and social previews respond to edits before saving. The title, excerpt and cover supply defaults. You can override the SEO title, meta description, social copy, photograph and alternative text independently. Check the 1200 × 630 crop.
+2. Add a focus phrase and optional comma-separated secondary phrases. The review checks length, headings, image descriptions, word use and internal links. Suggestions use local article text. The eight checks are editorial guidance and carry no ranking guarantee. Keywords stay in the CMS.
+3. Review the suggested slug before applying it. Saving checks for conflicts with articles, categories and reserved addresses. Leave the canonical URL empty to follow the slug, or specify a preferred article under `https://www.adematowatches.com/journal/`. **Exclude from search results and the sitemap** sets the intended storefront directive to `noindex, follow`. It does not restrict access to an article.
+4. Save a draft to keep the previous publication unchanged. After publishing, editors and administrators can open **Journal SEO** at `/preview/journal` to inspect the published title, canonical, sharing metadata and structured data. **Published addresses** records current and former slugs. After a rename, previous published addresses redirect directly to the current article with HTTP 308. Unpublished and archived articles return 404. Permanently deleting an article releases its addresses.
+
+The schema migration registers current article addresses and unambiguous previous slugs found in retained publications. Review those records before integration. Published previews contain BlogPosting and BreadcrumbList JSON-LD. All preview URLs and social images require staff authentication. Preview pages always exclude crawlers, regardless of the intended storefront setting.
+
+The private `/preview/journal/sitemap.xml` reads published data on request. It lists self-canonical, indexable articles and their populated categories and subcategories, splitting into parts above 40,000 URLs. Draft changes, archived articles, redirects and alternate canonicals are excluded.
+
+### Storefront integration
+
+Keep these review URLs private. When integrating, use the storefront's public Journal routes and public image delivery for published assets, apply the article indexing setting and redirects, and refresh affected pages on publication changes. Merge the Journal entries into `src/app/sitemap.ts` while preserving the current storefront and inventory URLs. Verify `src/app/robots.ts` and the production sitemap with Engineering before Search Console submission.
+
 ## Working with photographs
 
 1. Open **Journal → Media library**. Editors and administrators can drag in still JPEG, PNG and WebP photographs. Each upload must be at most 12 MiB, 40 megapixels and 12,000 pixels on either side. Contributors can choose existing images.

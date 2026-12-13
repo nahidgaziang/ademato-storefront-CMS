@@ -2,6 +2,8 @@ import { APIError, type Access, type CollectionConfig } from "payload"
 import { checkPath, editorial, importing, importKey, relationshipID, slugField } from "./journal"
 import { articleImages } from "./articleImages"
 import { articleActions, checkWorkflow } from "./workflow"
+import { checkCanonical, seoFields } from "./seo"
+import { slugFromTitle } from "../seo/defaults"
 
 const staffOrOwnDraft: Access = ({ req: { user } }) => {
   if (!user) return false
@@ -44,6 +46,15 @@ export const posts: CollectionConfig = {
     maxPerDoc: 50,
   },
   hooks: {
+    beforeValidate: [
+      ({ data, originalDoc }) => {
+        if (data?._status === "published" && !data.slug && !originalDoc?.slug) {
+          const title = data.title || originalDoc?.title
+          if (typeof title === "string") data.slug = slugFromTitle(title)
+        }
+        return data
+      },
+    ],
     beforeOperation: [
       ({ operation, args, req }) => {
         if (
@@ -74,6 +85,7 @@ export const posts: CollectionConfig = {
           data._status = "draft"
         }
         const merged = { ...originalDoc, ...data }
+        checkCanonical(merged.canonicalURL, req)
         await checkPath(req, merged.slug, "posts", originalDoc?.id)
         data.imageReferences = await articleImages(merged, req)
         const category = relationshipID(merged.category)
@@ -96,7 +108,43 @@ export const posts: CollectionConfig = {
         data.publishedAt =
           originalDoc?.publishedAt ||
           (data._status === "published" ? originalDate || new Date().toISOString() : null)
+        data.publicModifiedAt =
+          data._status === "published"
+            ? originalDate || new Date().toISOString()
+            : originalDoc?.publicModifiedAt || null
         return data
+      },
+    ],
+    afterChange: [
+      async ({ doc, req }) => {
+        if (doc._status !== "published" || !doc.slug) return
+        const where = { slug: { equals: doc.slug } }
+        const exists = await req.payload.count({
+          collection: "journal-paths",
+          req,
+          where,
+          overrideAccess: true,
+        })
+        if (!exists.totalDocs) {
+          await req.payload.create({
+            collection: "journal-paths",
+            req,
+            overrideAccess: true,
+            data: { slug: doc.slug, article: doc.id },
+            depth: 0,
+          })
+        }
+      },
+    ],
+    beforeDelete: [
+      async ({ id, req }) => {
+        await req.payload.delete({
+          collection: "journal-paths",
+          req,
+          overrideAccess: true,
+          where: { article: { equals: id } },
+          depth: 0,
+        })
       },
     ],
   },
@@ -143,6 +191,7 @@ export const posts: CollectionConfig = {
       },
     },
     { name: "content", type: "richText", required: true },
+    ...seoFields,
     {
       name: "gallery",
       type: "upload",
