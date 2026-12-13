@@ -95,6 +95,126 @@ test("Private routes reject anonymous readers", async () => {
   assert.match(posts.headers.get("cache-control") || "", /no-store/)
 })
 
+test("Storefront delivery follows publication, revisions, redirects and withdrawal", async (t) => {
+  const key = process.env.STOREFRONT_READ_TOKEN
+  if (!key) return t.skip("Set STOREFRONT_READ_TOKEN on the disposable test instance.")
+  const viewer = process.env.STOREFRONT_TEST_ORIGIN
+  if (viewer) assert.match(viewer, /^http:\/\/127\.0\.0\.1:\d+$/)
+  const { token } = await login(email, password)
+  const endpoint = base + "/api/storefront/"
+  const read = async (path, expected = 200) => {
+    const res = await fetch(endpoint + path, {
+      redirect: "manual",
+      headers: { authorization: "Bearer " + key },
+    })
+    assert.equal(res.status, expected, path)
+    assert.match(res.headers.get("cache-control"), /no-store/)
+    return res
+  }
+  const get = async (path) => (await read(path)).json()
+  for (const authorization of ["", "Bearer incorrect", "JWT " + token]) {
+    assert.equal((await fetch(endpoint + "journal", { headers: { authorization } })).status, 401)
+  }
+  assert.equal(
+    (
+      await fetch(endpoint + "journal", {
+        method: "POST",
+        headers: { authorization: "Bearer " + key },
+      })
+    ).status,
+    405
+  )
+  for (const query of ["draft=true", "depth=9", "limit=51", "page=0", "page=1&page=2"]) {
+    await read("journal?" + query, 400)
+  }
+  await read("users", 404)
+  const placements = await get("placements")
+  if (placements.items.length) {
+    const path = placements.items[0].image.src.replace("/editorial-media/", "")
+    assert.match((await read(path)).headers.get("content-type"), /^image\//)
+  }
+  const lookup = async (collection, slug) =>
+    (await api(collection + "?where[slug][equals]=" + slug, { token })).docs[0].id
+  const slug = "preview-" + randomUUID()
+  const title = "Daylight and the blue dial " + slug
+  const cover = await upload(
+    token,
+    await sharp({ create: { width: 200, height: 130, channels: 3, background: "#235" } })
+      .png()
+      .toBuffer(),
+    "png"
+  )
+  let record
+  t.after(async () => {
+    if (record) await api(record, { token, method: "DELETE" })
+    await api("media/" + cover.id, { token, method: "DELETE" })
+  })
+  const data = {
+    title,
+    slug,
+    excerpt: "Read the dial in daylight.",
+    content,
+    coverImage: cover.id,
+    author: await lookup("authors", "ademato-editorial"),
+    category: await lookup("categories", "the-market"),
+    subcategory: await lookup("subcategories", "market-updates"),
+    focusKeyword: "internal-keyword",
+    _status: "draft",
+  }
+  const created = await api("posts?draft=true", { method: "POST", token, data })
+  record = "posts/" + created.doc.id
+  const revise = (data, draft = false) =>
+    api(record + (draft ? "?draft=true" : ""), { token, method: "PATCH", data })
+  const route = "journal/" + slug
+  await read(route, 404)
+  assert.ok(!JSON.stringify(await get("journal")).includes(slug))
+  await revise({ ...data, _status: "published" })
+  const cards = await get("journal?category=the-market&subcategory=market-updates&limit=1")
+  assert.equal(cards.items[0]?.title, title)
+  assert.ok(!("content" in cards.items[0]))
+  assert.ok(!(await get("journal?category=know-your-rolex")).items.some((d) => d.slug === slug))
+  assert.equal((await get("featured")).article.slug, slug)
+  assert.ok((await get("categories")).items.some((d) => d.slug === "the-market"))
+  const doc = await get(route)
+  assert.equal(doc.content[0].children[0].text, "Journal test paragraph")
+  assert.doesNotMatch(
+    JSON.stringify(doc),
+    /internal-keyword|createdBy|sourcePath|"id":|\/api\/media|filename|@example.test/
+  )
+  assert.ok((await get("sitemap")).items.some((d) => d.url.endsWith("/" + slug)))
+  const asset = doc.cover.src.replace("/editorial-media/", "")
+  assert.match((await read(asset)).headers.get("content-type"), /^image\//)
+  await read(asset.slice(0, -32) + "0".repeat(32), 404)
+  await revise({ title: "Private revision", slug: slug + "-next", _status: "draft" }, true)
+  assert.equal((await get(route)).title, title)
+  await read(route + "-next", 404)
+  if (viewer) {
+    for (const url of ["/journal", "/" + route]) {
+      const page = await fetch(viewer + url)
+      assert.equal(page.status, 200)
+      const markup = await page.text()
+      assert.ok(markup.includes(title))
+      assert.ok(!markup.includes(key) && !markup.includes("Private revision"))
+      assert.equal(markup.includes("Journal test paragraph"), url !== "/journal")
+    }
+    assert.equal((await fetch(viewer + doc.cover.src)).status, 200)
+  }
+  await revise({ title: "New title", slug: slug + "-next", noIndex: true, _status: "published" })
+  assert.equal((await read(route, 308)).headers.get("location"), "/" + route + "-next")
+  assert.equal((await get(route + "-next")).seo.noIndex, true)
+  assert.ok(!JSON.stringify(await get("sitemap")).includes(slug))
+  await read(asset, 404)
+  const current = (await get(route + "-next")).cover.src
+  await api(record + "/archive", { token, method: "POST" })
+  await read(route, 404)
+  await read(route + "-next", 404)
+  await read(current.replace("/editorial-media/", ""), 404)
+  if (viewer) {
+    assert.equal((await fetch(viewer + "/" + route + "-next")).status, 404)
+    assert.equal((await fetch(viewer + current)).status, 404)
+  }
+})
+
 test("Published SEO, private social images, sitemap visibility and redirect history", async (t) => {
   const { token } = await login(email, password)
   const read = (url, signed = true) =>
@@ -748,6 +868,16 @@ test("Website placements preserve published crops and protect versioned images",
       expected: [409],
     }
   )
+  async function deliveredHero() {
+    const res = await fetch(base + "/api/storefront/placements", {
+      headers: { authorization: "Bearer " + process.env.STOREFRONT_READ_TOKEN },
+    })
+    assert.equal(res.status, 200)
+    const items = (await res.json()).items
+    assert.equal(items.length, 24)
+    return items.find((item) => item.slot === "home-hero")
+  }
+  const publishedHero = process.env.STOREFRONT_READ_TOKEN ? await deliveredHero() : null
   const replacement = { image: second.image.id, mobileImage: menu.image.id }
   await api(path + "?draft=true", {
     method: "PATCH",
@@ -761,11 +891,24 @@ test("Website placements preserve published crops and protect versioned images",
   assert.equal(draft.image, replacement.image)
   assert.equal(draft.mobileImage, replacement.mobileImage)
   assert.equal((await api(path + "?depth=0", { token })).image, original.image)
+  if (publishedHero) assert.deepEqual(await deliveredHero(), publishedHero)
   await api(path, { method: "PATCH", token, data: { ...replacement, _status: "published" } })
   const live = await api(path + "?depth=1", { token })
   assert.equal(live.image.id, replacement.image)
   assert.equal(live.mobileImage.id, replacement.mobileImage)
   assert.notEqual(live.image.url, hero.image.url)
+  if (publishedHero) {
+    const result = await deliveredHero()
+    assert.notEqual(result.image.src, publishedHero.image.src)
+    assert.equal(result.mobileImage.alt, menu.image.alt)
+    const withdrawn = await fetch(
+      base + publishedHero.image.src.replace("/editorial-media/", "/api/storefront/"),
+      {
+        headers: { authorization: "Bearer " + process.env.STOREFRONT_READ_TOKEN },
+      }
+    )
+    assert.equal(withdrawn.status, 404)
+  }
   // The original is now referenced only by retained revisions.
   await api("media/" + original.image, { method: "DELETE", token, expected: [409] })
   await api("media/" + replacement.mobileImage, { method: "DELETE", token, expected: [409] })

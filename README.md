@@ -12,6 +12,30 @@ Use Node.js 24.24.0, npm and a dedicated PostgreSQL database. PostgreSQL 17 is t
 4. Run `npm run create-admin` in a private terminal. Enter an email and store the generated password in a password manager. Run this command only on an empty user table. Browser registration is disabled.
 5. Run `npm run dev` and open [the dashboard](http://localhost:3001/admin). For a compiled local build, use `npm run build` and `npm start`.
 
+## Isolated storefront review
+
+The local Journal reader demonstrates server-side delivery from the running CMS. It uses the storefront's locked dependencies and global styles, with a separate review layout and the CMS's local font packages. It runs only the Journal index, article reader and an image proxy. It does not start the original storefront, inventory sync, analytics or lead forms.
+
+1. Set `STOREFRONT_READ_TOKEN` in the CMS's private `.env` to a fresh 32-byte random lowercase hex value. Generate it separately from `PAYLOAD_SECRET`. Restart the CMS after adding or rotating this key. Missing or malformed keys disable the delivery API.
+2. From this CMS directory, run `node --env-file=.env integration/setup.mjs <storefront-path> <new-sibling-directory>`. Use a trusted, clean storefront checkout. The script copies tracked application files and assets without Git history, deployments or environment files. Windows skips the unused image with two vertical bars in its filename. The destination records the source revision. Running setup again against that revision refreshes the review files and server credential. Use a new directory for a different revision.
+3. In the destination directory run `npm ci --legacy-peer-deps`, then `node node_modules/next/dist/bin/next build review --webpack`. Start the reader with `node node_modules/next/dist/bin/next start review -H 127.0.0.1 -p 3100`. Keep the generated environment files private.
+4. Open [the local Journal](http://127.0.0.1:3100/journal). Publish an article in the CMS and refresh the reader. A new draft must leave the published page unchanged. Archive it to withdraw the page. The reader fetches each request without persistent caching and shows an unavailable message if the CMS cannot be reached.
+
+### Published content API
+
+Send server-side GET requests under `/api/storefront/` with `Authorization: Bearer <STOREFRONT_READ_TOKEN>`. The review server uses `http://127.0.0.1:3001` by default. Set `CMS_API_ORIGIN` only to a trusted loopback CMS for isolated testing. Never send the token to a browser or use a staff login for delivery.
+
+| Path | Published data |
+| --- | --- |
+| `journal` | Newest-first cards. Optional `page`, `limit` (1–50), `category` and `subcategory` slug filters. |
+| `journal/{slug}` | Article, formatted body, byline, gallery and SEO. A former slug returns 308 with a storefront-relative location. Missing and withdrawn stories return 404. |
+| `categories` | Topics represented by published stories. |
+| `featured` | Latest published card or null until editorial selection is connected. |
+| `placements` | Published image selections and optional mobile overrides. |
+| `sitemap` | Self-canonical, indexable articles and their topic addresses with modification dates. |
+
+Image references use `/editorial-media/{journal-or-placements}/{slug-or-slot}/{key}`. The review server forwards the final three segments to the authenticated API. Each read verifies that the published record still uses that file. Treat the URLs as temporary review paths. Public asset delivery, the complete storefront templates, sitemap wiring and production cache invalidation remain separate integration steps.
+
 ## Staff workflow
 
 | Role | Access |
@@ -118,6 +142,7 @@ For the HTTP tests, start a separate local instance using a migrated test databa
 
 - `CMS_TEST_ORIGIN` must be a loopback HTTP address with an explicit port.
 - `CMS_TEST_ADMIN_EMAIL` and `CMS_TEST_ADMIN_PASSWORD` must belong to that test instance.
+- Set the same dedicated `STOREFRONT_READ_TOKEN` on the test CMS and in the test terminal to run the published delivery test. To check the rendered pages too, start the review reader on a separate port with this test token and `CMS_API_ORIGIN` pointing at the test CMS, then set `STOREFRONT_TEST_ORIGIN` in the test terminal to the reader's loopback URL.
 
 The tests use the starter Journal records and temporary staff accounts, bylines, generated photographs and articles. They check access, category matching, image processing, reference protection, private previews, duplication, archive recovery, publishing and revision history. Never use an operational database for tests.
 
