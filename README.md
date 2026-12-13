@@ -44,7 +44,33 @@ Run this one-time migration from the CMS directory in an isolated environment. U
 
 The original article and image paths are immutable import keys. The importer reuses exact matches and stops for review if staff edits, a conflicting slug or a changed original would cause a mismatch. After an interrupted run, correct the reported problem and repeat the command. Completed records are retained. For a full rollback, restore the database and upload directory together from the same backup.
 
-Only the local import command can bring in the original AVIF files and historical publication dates. Standard staff upload formats and automatic publication timestamps remain unchanged.
+Only the local import commands can bring in the original AVIF files and historical publication dates. Standard staff upload formats and automatic publication timestamps remain unchanged.
+
+## Website images
+
+Editors and administrators can open **Website images** on the dashboard or under **Website**. Search by location or filter by section. The gallery shows the latest saved selection, including pending changes.
+
+| Section | Locations |
+| --- | --- |
+| Homepage | Main banner, dealer network, The Ademato Standard |
+| Journal | Lead feature and desktop editorial menu |
+| About and Team | What sets us apart, four journey photographs and six portraits |
+| Wholesale | Showcase and trade portal |
+| Banners | Shop, Archive and Contact |
+| Editorial pages | Authenticity, Careers and Press |
+
+1. Open a location. Review the source dimensions and the **Published** photograph. Fluid banners use representative desktop and phone frames. The editorial menu is desktop-only.
+2. Under **Primary photograph**, remove the selection and choose an existing library photograph or upload a new one. This changes only this location. Add a **Mobile override** for a different phone composition. Clearing the override restores the shared primary image.
+3. Switch between **Selection** and **Published** to check the crop. Check any resolution warnings. The preview uses the library focal point. The original Wholesale showcase retains its distinct desktop and phone positions.
+4. **Save Draft** preserves the current published selection. **Publish changes** updates this CMS. Use **Revert to published** to discard pending edits or **Versions** to recover an older selection. Each location retains up to 20 versions.
+
+Files used by a website image or retained version cannot be deleted, overwritten or destructively cropped in place. Prepare a separate image for a different crop. Selecting a replacement changes the filename in the preview URL. Media metadata changes are shared across uses.
+
+### Initialize website images
+
+Run the migrations. Set `JOURNAL_STOREFRONT` to the absolute storefront checkout and `JOURNAL_ADMIN_EMAIL` to an existing administrator. Run `npm run import:placements` with `PLACEMENTS_APPLY` unset to inspect the plan. Set `PLACEMENTS_APPLY=1` and run it again to create missing locations and their published starting photographs. Clear the variable afterwards.
+
+The command copies the approved AVIF originals into private storage, checks their bytes and reuses identical Journal assets by source path. It skips existing locations, including drafts and withdrawn items. A repeat run should retain 24 locations and create no new records. The static storefront and inventory sync stay unchanged. The Journal lead and menu start with the current storefront photographs. Changing a placement does not change an article cover or its link.
 
 ## Preview and publishing
 
@@ -63,7 +89,7 @@ The local Next.js server starts the Payload queue on startup and checks for due 
 3. Open **Preview Sizes** to review crops. Set the focal point over the main detail of the watch. Use a separate copy for a destructive crop if you need to keep the uncropped source.
 4. Select a **Cover image** in an article. Use **+ → Upload** in the text editor for an inline image. Use **Gallery** to arrange more photographs. The image fields are optional so existing articles can be edited without adding photographs.
 
-The image detail screen shows article and revision counts. Replacing a file keeps its library ID and changes the filename. That change affects all uses, including earlier revisions. Upload a separate record for a single article. Deletion is blocked while an article or retained revision references the image.
+The image detail screen shows article, revision and website usage. Where replacement is allowed, replacing a file keeps its library ID and changes the filename. That change affects all uses, including earlier revisions. Upload a separate record for a single article. Deletion is blocked while an article or retained revision references the image.
 
 Sharp generates WebP previews (320 × 240), Journal thumbnails (1200 × 900), covers (1600 × 1200), editorial cards (1600 × 1067), desktop headers (1920 × 1080) and mobile headers (1080 × 1440). Inline AVIF images keep the original proportions within 1600 × 1600. Smaller sources may omit larger crops. Start with a photograph of at least 1920 × 1440 to cover every placement.
 
@@ -79,6 +105,8 @@ For the HTTP tests, start a separate local instance using a migrated test databa
 - `CMS_TEST_ADMIN_EMAIL` and `CMS_TEST_ADMIN_PASSWORD` must belong to that test instance.
 
 The tests use the starter Journal records and temporary staff accounts, bylines, generated photographs and articles. They check access, category matching, image processing, reference protection, private previews, duplication, archive recovery, publishing and revision history. Never use an operational database for tests.
+
+Initialize website images in the disposable database to enable the placement test. It saves a mobile override, publishes a temporary replacement, checks deletion and replacement protection, then restores the original selection. Test versions remain in that database.
 
 For a browser regression check, select The Market and Market Updates on a draft. Switch to Know Your Rolex and immediately open Subcategory. Only The Details, Model Guides and Reference Guides should appear. Select The Details and switch back just as quickly. Only the three Market topics should appear. Save a matching topic and reload to verify it persists.
 

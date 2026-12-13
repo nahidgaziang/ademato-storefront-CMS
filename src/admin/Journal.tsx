@@ -76,9 +76,12 @@ export async function Dashboard({
           <span className="journal-label">Ademato Watches</span>
           <h1>{own ? "My drafts" : "Journal"}</h1>
         </div>
-        <Link className="journal-create" href={path + "/create"}>
-          New article <span aria-hidden="true">+</span>
-        </Link>
+        <div className="journal-heading" style={{ margin: 0 }}>
+          {!own && <Link href="/admin/collections/placements">Website images</Link>}
+          <Link className="journal-create" href={path + "/create"}>
+            New article <span aria-hidden="true">+</span>
+          </Link>
+        </div>
       </header>
       <div className="journal-heading">
         <h2>Recent articles</h2>

@@ -3,6 +3,7 @@ import * as migration_20261212_180524_journal_metadata from './20261212_180524_j
 import * as migration_20261212_183310_journal_media from './20261212_183310_journal_media';
 import * as migration_20261212_184456_article_workflow from './20261212_184456_article_workflow';
 import * as migration_20261213_092305_journal_import from './20261213_092305_journal_import';
+import * as migration_20261213_093353_website_images from './20261213_093353_website_images';
 
 export const migrations = [
   {
@@ -28,6 +29,11 @@ export const migrations = [
   {
     up: migration_20261213_092305_journal_import.up,
     down: migration_20261213_092305_journal_import.down,
-    name: '20261213_092305_journal_import'
+    name: '20261213_092305_journal_import',
+  },
+  {
+    up: migration_20261213_093353_website_images.up,
+    down: migration_20261213_093353_website_images.down,
+    name: '20261213_093353_website_images'
   },
 ];

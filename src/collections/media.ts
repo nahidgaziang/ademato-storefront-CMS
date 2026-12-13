@@ -3,7 +3,8 @@ import path from "node:path"
 import { APIError, type CollectionConfig, type PayloadRequest, type UploadConfig } from "payload"
 import sharp from "sharp"
 import { imageUsage } from "./articleImages"
-import { editorial, importing, importKey } from "./journal"
+import { placementUsage } from "./placements"
+import { editorial, importing, importKey, relationshipID } from "./journal"
 
 export const maxUploadBytes = 12 * 1024 * 1024
 const limitInputPixels = 40_000_000
@@ -113,12 +114,31 @@ export const media: CollectionConfig = {
   },
   hooks: {
     beforeOperation: [
-      async ({ operation, req }) => {
+      async ({ operation, req, args }) => {
+        const edits = req.query?.uploadEdits
+        const resize =
+          edits &&
+          typeof edits === "object" &&
+          ("crop" in edits || "widthInPixels" in edits || "heightInPixels" in edits)
+        if (operation === "update" && (req.file || resize)) {
+          const id = "id" in args && relationshipID(args.id)
+          if (!id) throw new APIError("Replace one image at a time.", 400)
+          const usage = await placementUsage(id, req)
+          if (usage.current.length || usage.versions) {
+            throw new APIError(
+              "Upload a new file in Website images to preserve saved versions.",
+              409
+            )
+          }
+        }
         if (operation === "create" || operation === "update") await validateImage(req)
       },
     ],
     beforeDelete: [
       async ({ req, id }) => {
+        const usage = await placementUsage(id, req)
+        if (usage.current.length || usage.versions)
+          throw new APIError("A website placement or saved version uses this image.", 409)
         const { articles, revisions } = await imageUsage(id, req)
         if (articles || revisions)
           throw new APIError("An article or saved revision still uses this image.", 409)

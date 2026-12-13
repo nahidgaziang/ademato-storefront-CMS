@@ -1,0 +1,162 @@
+.website-gallery {
+  width: min(90%, 86rem);
+  margin: 3rem auto;
+}
+.website-gallery header,
+.website-search,
+.website-compare {
+  display: flex;
+  gap: 1rem;
+  flex-wrap: wrap;
+  align-items: center;
+}
+.website-gallery header {
+  justify-content: space-between;
+}
+.website-gallery h1,
+.website-preview h2 {
+  font:
+    normal clamp(2rem, 4vw, 3.4rem)/1.1 Georgia,
+    serif;
+  margin: 0.4rem 0;
+}
+.website-preview h2 {
+  font-size: 2rem;
+}
+.website-gallery p,
+.website-preview p,
+.website-frames small,
+.website-search span,
+.website-cards span {
+  color: var(--theme-elevation-700);
+}
+.website-label {
+  font-size: 0.78rem;
+  text-transform: uppercase;
+  letter-spacing: 0.16em;
+  font-weight: 600;
+}
+.website-search {
+  margin: 2rem 0 1.5rem;
+}
+.website-search input,
+.website-search select,
+.website-compare button {
+  appearance: auto;
+  background: var(--theme-input-bg, var(--theme-elevation-50));
+  border: 1px solid var(--theme-elevation-200);
+  border-radius: 4px;
+  font: inherit;
+  color: var(--theme-text);
+  padding: 0.8rem 1rem;
+}
+.website-search input {
+  flex: 1 1 16rem;
+  min-width: 0;
+}
+.website-cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 16rem), 1fr));
+  gap: 2.2rem 1.35rem;
+}
+.website-cards a {
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+  text-decoration: none;
+}
+.website-cards strong {
+  font:
+    normal 1.5rem/1.15 Georgia,
+    serif;
+}
+.website-cards a:hover strong {
+  text-decoration: underline;
+  text-underline-offset: 0.15em;
+}
+.website-cards .website-pending {
+  color: var(--theme-warning-800);
+  font-weight: 600;
+}
+.website-cards a div,
+.website-frames figure div {
+  width: 100%;
+  background: var(--theme-elevation-50);
+  border-radius: 5px;
+  overflow: hidden;
+  position: relative;
+  display: grid;
+  place-content: center;
+}
+.website-cards a div {
+  aspect-ratio: 4/3;
+  margin-bottom: 0.6rem;
+}
+.website-cards img,
+.website-frames img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.website-compare {
+  gap: 0.45rem;
+  margin: 1.2rem 0;
+}
+.website-compare button {
+  padding: 0.5rem 0.9rem;
+  cursor: pointer;
+}
+.website-compare button:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+.website-compare [aria-pressed="true"] {
+  background: #184c40;
+  color: white;
+}
+.website-frames {
+  display: flex;
+  gap: 5%;
+  align-items: flex-start;
+  max-width: 56rem;
+}
+.website-frames figure {
+  margin: 0;
+  flex: 0 1 66%;
+  min-width: 0;
+}
+.website-frames figure + figure {
+  flex-basis: 29%;
+}
+.website-frames figcaption {
+  font-weight: 500;
+  margin: 0.5rem 0;
+}
+.website-frames small {
+  display: block;
+  margin-top: 0.4rem;
+}
+@media (max-width: 680px) {
+  body:has(.website-preview) .doc-controls.gutter {
+    top: 0;
+  }
+  body:has(.website-preview) .doc-controls__meta {
+    flex-wrap: wrap;
+    row-gap: 0.3rem;
+    width: 100%;
+  }
+  body:has(.website-preview) .doc-controls__meta::after {
+    display: none;
+  }
+}
+@media (max-width: 540px) {
+  .website-frames {
+    display: block;
+  }
+  .website-frames figure + figure {
+    width: 60%;
+    margin-top: 1rem;
+  }
+}

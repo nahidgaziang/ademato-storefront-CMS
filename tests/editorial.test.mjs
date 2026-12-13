@@ -83,7 +83,7 @@ const content = {
 }
 
 test("Private routes reject anonymous readers", async () => {
-  for (const path of ["authors", "categories", "subcategories"]) {
+  for (const path of ["authors", "categories", "subcategories", "placements"]) {
     await api(path, { expected: denied })
   }
   await api("posts?draft=true", { expected: denied })
@@ -552,4 +552,90 @@ test("Media access, image processing, placement and revision protection", async 
   })
   assert.equal(live._status, "published")
   await locked()
+})
+
+test("Website placements preserve published crops and protect versioned images", async (t) => {
+  const admin = await login(email, password)
+  const { docs } = await api("placements?depth=1&limit=100", { token: admin.token })
+  if (!docs.length) return t.skip("Run import:placements on the test instance first")
+  assert.equal(docs.length, 24)
+  const hero = docs.find((p) => p.slot === "home-hero")
+  const second = docs.find((p) => p.slot === "home-standard")
+  const menu = docs.find((p) => p.slot === "editorial-menu")
+  const path = "placements/" + hero.id
+  const accounts = []
+  const original = { image: hero.image.id, mobileImage: hero.mobileImage?.id || null }
+  let changed = false
+  t.after(async () => {
+    if (changed) {
+      await api(path, {
+        method: "PATCH",
+        token: admin.token,
+        data: { ...original, _status: "published" },
+      })
+    }
+    for (const id of accounts) await api("users/" + id, { method: "DELETE", token: admin.token })
+  })
+  const staff = async (role) => {
+    const data = { email: randomUUID() + "@example.test", password: randomUUID(), role }
+    const { doc } = await api("users", { method: "POST", token: admin.token, data })
+    accounts.push(doc.id)
+    return (await login(data.email, data.password)).token
+  }
+  const contributor = await staff("contributor")
+  const token = await staff("editor")
+  for (const route of ["placements", path + "?draft=true", "placements/versions"]) {
+    await api(route, { token: contributor, expected: denied })
+  }
+  await api(path, { method: "PATCH", token: contributor, data: original, expected: denied })
+  await api("placements", { method: "POST", token: admin.token, data: original, expected: denied })
+  await api(path, { method: "DELETE", token: admin.token, expected: denied })
+  await api(path + "?draft=true", {
+    method: "PATCH",
+    token,
+    data: { image: null },
+    expected: [400],
+  })
+  await api("placements/" + menu.id, {
+    method: "PATCH",
+    token,
+    data: { mobileImage: original.image },
+    expected: [400],
+  })
+  const file = await sharp({
+    create: { width: 150, height: 150, channels: 3, background: "#124433" },
+  })
+    .png()
+    .toBuffer()
+  await upload(token, file, "png", { id: original.image, expected: [409] })
+  await api(
+    "media/" + original.image + "?uploadEdits[widthInPixels]=300&uploadEdits[heightInPixels]=200",
+    {
+      method: "PATCH",
+      token,
+      data: {},
+      expected: [409],
+    }
+  )
+  const replacement = { image: second.image.id, mobileImage: menu.image.id }
+  await api(path + "?draft=true", {
+    method: "PATCH",
+    token,
+    data: { ...replacement, slot: "other", name: "Other", _status: "draft" },
+  })
+  changed = true
+  const draft = await api(path + "?depth=0&draft=true", { token })
+  assert.equal(draft.slot, hero.slot)
+  assert.equal(draft.name, hero.name)
+  assert.equal(draft.image, replacement.image)
+  assert.equal(draft.mobileImage, replacement.mobileImage)
+  assert.equal((await api(path + "?depth=0", { token })).image, original.image)
+  await api(path, { method: "PATCH", token, data: { ...replacement, _status: "published" } })
+  const live = await api(path + "?depth=1", { token })
+  assert.equal(live.image.id, replacement.image)
+  assert.equal(live.mobileImage.id, replacement.mobileImage)
+  assert.notEqual(live.image.url, hero.image.url)
+  // The original is now referenced only by retained revisions.
+  await api("media/" + original.image, { method: "DELETE", token, expected: [409] })
+  await api("media/" + replacement.mobileImage, { method: "DELETE", token, expected: [409] })
 })

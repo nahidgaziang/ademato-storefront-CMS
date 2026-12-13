@@ -29,6 +29,8 @@ import { Publish as Publish_9a69fbb676b1948749e0bbfeabaa2323 } from '../../../ad
 import { SaveDraft as SaveDraft_9a69fbb676b1948749e0bbfeabaa2323 } from '../../../admin/PublishingControls'
 import { Unpublish as Unpublish_9a69fbb676b1948749e0bbfeabaa2323 } from '../../../admin/PublishingControls'
 import { MediaUsage as MediaUsage_6f9bf0a8e3bc65cb30c25c61d20a3366 } from '../../../admin/MediaUsage'
+import { WebsitePreview as WebsitePreview_e6e2f84831bb9f7c029b497ab3b223b4 } from '../../../admin/WebsitePreview'
+import { WebsiteGallery as WebsiteGallery_ed60a1247242d45e994e8875e7330116 } from '../../../admin/WebsiteGallery'
 import { Monogram as Monogram_6a57f0c22f981c7b75f3be7ec519f6de } from '../../../admin/Journal'
 import { Wordmark as Wordmark_6a57f0c22f981c7b75f3be7ec519f6de } from '../../../admin/Journal'
 import { Dashboard as Dashboard_6a57f0c22f981c7b75f3be7ec519f6de } from '../../../admin/Journal'
@@ -67,6 +69,8 @@ export const importMap = {
   "/admin/PublishingControls#SaveDraft": SaveDraft_9a69fbb676b1948749e0bbfeabaa2323,
   "/admin/PublishingControls#Unpublish": Unpublish_9a69fbb676b1948749e0bbfeabaa2323,
   "/admin/MediaUsage#MediaUsage": MediaUsage_6f9bf0a8e3bc65cb30c25c61d20a3366,
+  "/admin/WebsitePreview#WebsitePreview": WebsitePreview_e6e2f84831bb9f7c029b497ab3b223b4,
+  "/admin/WebsiteGallery#WebsiteGallery": WebsiteGallery_ed60a1247242d45e994e8875e7330116,
   "/admin/Journal#Monogram": Monogram_6a57f0c22f981c7b75f3be7ec519f6de,
   "/admin/Journal#Wordmark": Wordmark_6a57f0c22f981c7b75f3be7ec519f6de,
   "/admin/Journal#Dashboard": Dashboard_6a57f0c22f981c7b75f3be7ec519f6de,

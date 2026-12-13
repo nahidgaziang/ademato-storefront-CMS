@@ -10,6 +10,7 @@ import sharp from "sharp"
 import { media, maxUploadBytes } from "./collections/media"
 import { users } from "./collections/users"
 import { posts } from "./collections/posts"
+import { placements } from "./collections/placements"
 import { authors, categories, subcategories } from "./collections/journal"
 
 const secret = process.env.PAYLOAD_SECRET
@@ -53,6 +54,7 @@ export default buildConfig({
     users(origin.protocol === "https:"),
     posts,
     media,
+    placements,
     authors,
     categories,
     subcategories,
