@@ -1,4 +1,5 @@
 import type { CollectionConfig, PayloadRequest } from "payload"
+import { beforePublication, afterPublication } from "../cache/publication"
 
 // Preserve staff and document IDs after deletion. Do not copy user credentials,
 // article bodies, email addresses, or other private fields into the history.
@@ -56,10 +57,13 @@ export async function logAction(
 // Use the original request so the log commits or rolls back with the change.
 export function audited(config: CollectionConfig): CollectionConfig {
   const hooks = config.hooks ?? {}
+  const observe = config.slug !== "users"
   return {
     ...config,
     hooks: {
       ...hooks,
+      beforeChange: [...(observe ? [beforePublication] : []), ...(hooks.beforeChange ?? [])],
+      beforeDelete: [...(observe ? [beforePublication] : []), ...(hooks.beforeDelete ?? [])],
       beforeOperation: [
         ...(hooks.beforeOperation ?? []),
         ({ operation, args, req }) => {
@@ -89,12 +93,14 @@ export function audited(config: CollectionConfig): CollectionConfig {
           )
             action = "replace file"
           await logAction(req, config.slug, action, doc)
+          if (observe) await afterPublication(req)
         },
       ],
       afterDelete: [
         ...(hooks.afterDelete ?? []),
         async ({ req, doc }) => {
           await logAction(req, config.slug, "delete", doc)
+          if (observe) await afterPublication(req)
         },
       ],
     },
