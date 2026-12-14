@@ -119,6 +119,8 @@ test("Storefront delivery follows publication, revisions, redirects and withdraw
     return res
   }
   const get = async (path) => (await read(path)).json()
+  await read("revisions?draft=true", 400)
+  assert.equal((await fetch(endpoint + "revisions")).status, 401)
   for (const authorization of ["", "Bearer incorrect", "JWT " + token]) {
     assert.equal((await fetch(endpoint + "journal", { headers: { authorization } })).status, 401)
   }
@@ -176,6 +178,9 @@ test("Storefront delivery follows publication, revisions, redirects and withdraw
   await read(route, 404)
   assert.ok(!JSON.stringify(await get("journal")).includes(slug))
   await revise({ ...data, _status: "published" })
+  const liveState = await get("revisions")
+  for (const tag of ["cms-post-" + slug, "cms-topic-the-market", "cms-sub-market-updates", "cms-journal", "cms-sitemap"])
+    assert.ok(liveState[tag], tag)
   const cards = await get("journal?category=the-market&subcategory=market-updates&limit=1")
   assert.equal(cards.items[0]?.title, title)
   assert.ok(!("content" in cards.items[0]))
@@ -195,6 +200,7 @@ test("Storefront delivery follows publication, revisions, redirects and withdraw
   assert.match((await read(asset)).headers.get("content-type"), /^image\//)
   await read(asset.slice(0, -32) + "0".repeat(32), 404)
   await revise({ title: "Private revision", slug: slug + "-next", _status: "draft" }, true)
+  assert.deepEqual(await get("revisions"), liveState)
   assert.equal((await get(route)).title, title)
   await read(route + "-next", 404)
   if (viewer) {
@@ -209,6 +215,18 @@ test("Storefront delivery follows publication, revisions, redirects and withdraw
     assert.equal((await fetch(viewer + doc.cover.src)).status, 200)
   }
   await revise({ title: "New title", slug: slug + "-next", noIndex: true, _status: "published" })
+  const movedState = await get("revisions")
+  assert.notEqual(movedState["cms-post-" + slug], liveState["cms-post-" + slug])
+  assert.ok(movedState["cms-post-" + slug + "-next"])
+  assert.equal(movedState["cms-placements"], liveState["cms-placements"])
+  if (viewer) {
+    const old = await fetch(viewer + "/" + route, { redirect: "manual" })
+    assert.equal(old.status, 308)
+    const next = await fetch(viewer + "/" + route + "-next")
+    assert.match(await next.text(), /New title/)
+    assert.ok(next.headers.get("cache-tag").split(",").includes("cms-post-" + slug + "-next"))
+    assert.ok(!(await (await fetch(viewer + "/journal")).text()).includes(title))
+  }
   assert.equal((await read(route, 308)).headers.get("location"), "/" + route + "-next")
   assert.equal((await get(route + "-next")).seo.noIndex, true)
   assert.ok(!JSON.stringify(await get("sitemap")).includes(slug))
@@ -330,14 +348,21 @@ test("Editors curate live stories, tables, action buttons and watch links", asyn
     views.push(
       await (await fetch(process.env.STOREFRONT_TEST_ORIGIN + "/journal/" + a.slug)).text()
     )
-  for (const page of views) {
+  for (const [index, page] of views.entries()) {
+    // Staff previews link out. The integrated reader keeps shopping local.
+    const origin = index === 0 ? "https://www.adematowatches.com" : ""
     assert.match(page, /<table/)
-    assert.ok(page.includes('href="https://www.adematowatches.com' + watch + '"'))
-    assert.ok(page.includes('href="https://www.adematowatches.com/shop"'))
+    assert.ok(page.includes('href="' + origin + watch + '"'))
+    assert.ok(page.includes('href="' + origin + '/shop"'))
   }
   await api("posts/" + b.id + "/archive", { token, method: "POST" })
   assert.notEqual((await get("featured")).menu?.slug, b.slug)
   assert.ok(!(await get("journal/" + a.slug)).related.some((item) => item.slug === b.slug))
+  if (process.env.STOREFRONT_TEST_ORIGIN) {
+    const page = await fetch(process.env.STOREFRONT_TEST_ORIGIN + "/journal/" + a.slug)
+    assert.equal(page.status, 200)
+    assert.ok(!(await page.text()).includes('href="/journal/' + b.slug + '"'))
+  }
 })
 
 test("Published SEO, private social images, sitemap visibility and redirect history", async (t) => {

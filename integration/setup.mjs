@@ -17,6 +17,9 @@ if (!sourceArg || !destArg)
 const source = realpathSync(sourceArg)
 const dest = resolve(destArg)
 const token = process.env.STOREFRONT_READ_TOKEN
+const secret = process.env.CMS_REVALIDATION_SECRET
+if (!secret || !/^[a-f0-9]{64}$/.test(secret) || secret === token)
+  throw Error("Set an independent CMS_REVALIDATION_SECRET before setup.")
 if (!token || !/^[a-f0-9]{64}$/.test(token)) throw Error("Set STOREFRONT_READ_TOKEN before setup.")
 const git = (...args) => execFileSync("git", ["-C", source, ...args], { encoding: "utf8" })
 const revision = git("rev-parse", "HEAD").trim()
@@ -104,6 +107,7 @@ for (const logo of ["logo-light.avif", "logo-dark.avif"]) {
 }
 prepareTemplates(dest, review)
 cpSync(join(import.meta.dirname, "review"), review, { recursive: true })
+copyFileSync(join(import.meta.dirname, "../src/cache/policy.ts"), join(review, "runtime/policy.ts"))
 copyFileSync(join(dest, "postcss.config.mjs"), join(review, "postcss.config.mjs"))
 const fonts = join(review, "public", "fonts")
 mkdirSync(fonts, { recursive: true })
@@ -123,7 +127,13 @@ if (!/^https:\/\/(pub-[a-f0-9]{32}\.r2\.dev|images\.adematowatches\.com)$/.test(
   throw Error("Review the changed public inventory origin")
 writeFileSync(
   join(review, ".env.local"),
-  "STOREFRONT_READ_TOKEN=" + token + "\nR2_PUBLIC_BASE=" + inventory + "\n",
+  "STOREFRONT_READ_TOKEN=" +
+    token +
+    "\nCMS_REVALIDATION_SECRET=" +
+    secret +
+    "\nR2_PUBLIC_BASE=" +
+    inventory +
+    "\n",
   { mode: 0o600 }
 )
 if (process.platform === "win32") {

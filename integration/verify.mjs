@@ -1,5 +1,6 @@
 import assert from "node:assert/strict"
 import { slots } from "../src/placementCatalog.ts"
+import { edgeTags, slotsByPage as locations } from "../src/cache/policy.ts"
 const viewer = "http://127.0.0.1:3100"
 const api = "http://127.0.0.1:3001/api/storefront/"
 const key = process.env.STOREFRONT_READ_TOKEN
@@ -25,11 +26,13 @@ async function page(path, expected = 200) {
   const html = await r.text()
   assert.ok(!html.includes(key))
   if (expected !== 200) return r
-  assert.match(r.headers.get("x-robots-tag") || "", /noindex/)
-  assert.doesNotMatch(
-    html,
-    /temporarily unavailable|googletagmanager\.com|connect\.facebook\.net/
+  assert.deepEqual(
+    r.headers.get("cache-tag")?.split(/,\s*/).sort(),
+    edgeTags(new URL(path, viewer).pathname).sort(),
+    "Cloudflare tags for " + path
   )
+  assert.match(r.headers.get("x-robots-tag") || "", /noindex/)
+  assert.doesNotMatch(html, /temporarily unavailable|googletagmanager\.com|connect\.facebook\.net/)
   return html
 }
 assert.equal((await fetch(api + "journal")).status, 401)
@@ -89,6 +92,7 @@ for (const slug of all) {
   )) {
     const image = await fetch(viewer + src)
     assert.equal(image.status, 200)
+    assert.deepEqual(image.headers.get("cache-tag")?.split(","), edgeTags(src))
     assert.match(image.headers.get("content-type"), /^image\//)
     assert.ok((await image.arrayBuffer()).byteLength > 100)
     covers++
@@ -118,30 +122,6 @@ for (const path of [
   await page(path, 404)
 // Check the catalog against the actual server-rendered templates. The desktop
 // menu is inserted when opened, so its interaction is covered by browser QA.
-const locations = {
-  "/": ["home-hero", "home-network", "home-standard"],
-  "/about": [
-    "about-difference",
-    "journey-1",
-    "journey-2",
-    "journey-3",
-    "journey-4",
-    "team-alex",
-    "team-nathan",
-    "team-ariel",
-    "team-menachem",
-    "team-mark",
-    "team-gabe",
-  ],
-  "/journal": ["journal-lead"],
-  "/wholesale": ["wholesale-hero", "wholesale-portal"],
-  "/shop": ["shop-hero"],
-  "/archive": ["archive-hero"],
-  "/contact": ["contact-hero"],
-  "/authenticity": ["authenticity"],
-  "/careers": ["careers"],
-  "/press": ["press"],
-}
 assert.deepEqual(
   [...Object.values(locations).flat(), "editorial-menu"].sort(),
   slots.map((s) => s.key).sort()
@@ -187,6 +167,7 @@ for (const item of slots) {
     assert.ok(img.src.startsWith("/editorial-media/placements/" + item.key + "/"))
     const file = await fetch(viewer + img.src)
     assert.equal(file.status, 200, item.key)
+    assert.equal(file.headers.get("cache-tag"), "cms-slot-" + item.key)
     assert.match(file.headers.get("cache-control"), /no-store/)
     assert.match(file.headers.get("content-type"), /^image\//)
     assert.ok((await file.arrayBuffer()).byteLength > 100)
