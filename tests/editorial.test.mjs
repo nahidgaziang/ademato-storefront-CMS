@@ -1002,6 +1002,19 @@ test("Website placements preserve published crops and protect versioned images",
     assert.equal(items.length, 24)
     return items.find((item) => item.slot === "home-hero")
   }
+  const viewer = process.env.STOREFRONT_TEST_ORIGIN
+  async function checkHome(placement) {
+    if (!viewer || !placement) return
+    const response = await fetch(viewer + "/")
+    assert.equal(response.status, 200)
+    const html = await response.text()
+    const picture = html.match(
+      /<picture[^>]*>(?:<source[^>]*>)*<img[^>]*data-placement="home-hero"[^>]*>/
+    )?.[0]
+    assert.ok(picture?.includes('src="' + placement.image.src + '"'))
+    if (placement.mobileImage) assert.ok(picture.includes(placement.mobileImage.src))
+    else assert.ok(!picture.includes("<source"))
+  }
   const publishedHero = process.env.STOREFRONT_READ_TOKEN ? await deliveredHero() : null
   const replacement = { image: second.image.id, mobileImage: menu.image.id }
   await api(path + "?draft=true", {
@@ -1017,6 +1030,7 @@ test("Website placements preserve published crops and protect versioned images",
   assert.equal(draft.mobileImage, replacement.mobileImage)
   assert.equal((await api(path + "?depth=0", { token })).image, original.image)
   if (publishedHero) assert.deepEqual(await deliveredHero(), publishedHero)
+  await checkHome(publishedHero)
   await api(path, { method: "PATCH", token, data: { ...replacement, _status: "published" } })
   const live = await api(path + "?depth=1", { token })
   assert.equal(live.image.id, replacement.image)
@@ -1025,6 +1039,8 @@ test("Website placements preserve published crops and protect versioned images",
   if (publishedHero) {
     const result = await deliveredHero()
     assert.notEqual(result.image.src, publishedHero.image.src)
+    assert.equal(result.image.original, false)
+    await checkHome(result)
     assert.equal(result.mobileImage.alt, menu.image.alt)
     const withdrawn = await fetch(
       base + publishedHero.image.src.replace("/editorial-media/", "/api/storefront/"),
@@ -1037,4 +1053,7 @@ test("Website placements preserve published crops and protect versioned images",
   // The original is now referenced only by retained revisions.
   await api("media/" + original.image, { method: "DELETE", token, expected: [409] })
   await api("media/" + replacement.mobileImage, { method: "DELETE", token, expected: [409] })
+  await api(path, { method: "PATCH", token, data: { ...original, _status: "published" } })
+  changed = false
+  await checkHome(publishedHero)
 })

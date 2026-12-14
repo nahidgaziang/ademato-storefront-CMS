@@ -1,4 +1,5 @@
 import "server-only"
+import type { Placement } from "./website-image"
 import { cache } from "react"
 import type { Category, Topic, MenuCard } from "./catalog"
 import { notFound, permanentRedirect } from "next/navigation"
@@ -101,6 +102,20 @@ export const directory = cache(async () => {
   for (const category of topics?.items ?? []) category.subcategories.sort(compare)
   return topics
 })
+export const placements = cache(
+  async () => (await data<{ items: Placement[] }>("placements"))?.items ?? []
+)
+
+// An explicit promotion can also illustrate a story with no article cover.
+export function withArtwork<T extends MenuCard>(
+  story: T | null | undefined,
+  items: Placement[],
+  slot: string
+) {
+  if (!story || story.cover) return story
+  const image = items.find((item) => item.slot === slot)?.image
+  return image && !image.original ? { ...story, cover: image } : story
+}
 export const menu = cache(() => data<{ menu: MenuCard | null }>("featured"))
 export const detail = cache((slug: string) => {
   if (!/^[a-z0-9-]{1,120}$/.test(slug)) notFound()

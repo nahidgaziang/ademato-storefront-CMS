@@ -1,8 +1,15 @@
 import { Metadata } from "next"
 import Link from "../link"
-import Image from "next/image"
+import Image from "../website-image"
 import { ArrowRight } from "lucide-react"
-import { directory, listing, pageNumber, date as fmtDate } from "../content"
+import {
+  directory,
+  listing,
+  placements,
+  withArtwork,
+  pageNumber,
+  date as fmtDate,
+} from "../content"
 import { Pages, Unavailable } from "../state"
 import { categoryHref, position, site } from "../catalog"
 import { JournalPostCard } from "../../components/journal/post-card"
@@ -50,9 +57,10 @@ export async function generateMetadata({ searchParams }: Props): Promise<Metadat
 
 export default async function JournalPage({ searchParams }: Props) {
   const page = pageNumber((await searchParams).page)
-  const [topics, result] = await Promise.all([directory(), listing(page)])
+  const [topics, result, images] = await Promise.all([directory(), listing(page), placements()])
   if (!topics || !result) return <Unavailable />
-  const { lead, items: rest, total } = result
+  const { items: rest, total } = result
+  const lead = withArtwork(result.lead, images, "journal-lead")
   const journalCategories = topics.items
   return (
     <main className="bg-background min-h-screen">
@@ -100,6 +108,7 @@ export default async function JournalPage({ searchParams }: Props) {
               {lead.cover && (
                 <div className="relative aspect-[4/3] overflow-hidden rounded-[4px] bg-[#ECE7DF]">
                   <Image
+                    placement="journal-lead"
                     src={lead.cover.src}
                     alt={lead.cover.alt}
                     style={position(lead.cover)}

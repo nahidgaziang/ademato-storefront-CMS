@@ -16,7 +16,4 @@ export default {
       },
     ]
   },
-  async redirects() {
-    return [{ source: "/", destination: "/journal", permanent: false }]
-  },
 }

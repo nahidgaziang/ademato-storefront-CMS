@@ -2,6 +2,7 @@ import { createHash } from "node:crypto"
 import type { Media, Placement, Post } from "../payload-types"
 import { resolveCopy } from "../seo/defaults"
 import { action } from "../editorialLinks"
+import { slots } from "../placementCatalog"
 
 function populated<T>(value: number | T | null | undefined) {
   return value && typeof value === "object" ? value : null
@@ -37,10 +38,17 @@ function photographs(owner: string, assets?: Assets) {
 
 export function placement(doc: Placement, assets?: Assets) {
   const photo = photographs("placements/" + doc.slot, assets)
+  const original = slots.find((slot) => slot.key === doc.slot)?.file
+  function selection(input: Placement["image"] | Placement["mobileImage"]) {
+    const file = photo(input)
+    return (
+      file && { ...file, original: !!original && populated<Media>(input)?.sourcePath === original }
+    )
+  }
   return {
     slot: doc.slot,
-    image: photo(doc.image),
-    mobileImage: photo(doc.mobileImage),
+    image: selection(doc.image),
+    mobileImage: selection(doc.mobileImage),
     modifiedAt: doc.updatedAt,
   }
 }

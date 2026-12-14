@@ -1,4 +1,5 @@
 import assert from "node:assert/strict"
+import { slots } from "../src/placementCatalog.ts"
 const viewer = "http://127.0.0.1:3100"
 const api = "http://127.0.0.1:3001/api/storefront/"
 const key = process.env.STOREFRONT_READ_TOKEN
@@ -115,7 +116,85 @@ for (const path of [
   "/editorial-media/journal/missing/invalid",
 ])
   await page(path, 404)
+// Check the catalog against the actual server-rendered templates. The desktop
+// menu is inserted when opened, so its interaction is covered by browser QA.
+const locations = {
+  "/": ["home-hero", "home-network", "home-standard"],
+  "/about": [
+    "about-difference",
+    "journey-1",
+    "journey-2",
+    "journey-3",
+    "journey-4",
+    "team-alex",
+    "team-nathan",
+    "team-ariel",
+    "team-menachem",
+    "team-mark",
+    "team-gabe",
+  ],
+  "/journal": ["journal-lead"],
+  "/wholesale": ["wholesale-hero", "wholesale-portal"],
+  "/shop": ["shop-hero"],
+  "/archive": ["archive-hero"],
+  "/contact": ["contact-hero"],
+  "/authenticity": ["authenticity"],
+  "/careers": ["careers"],
+  "/press": ["press"],
+}
+assert.deepEqual(
+  [...Object.values(locations).flat(), "editorial-menu"].sort(),
+  slots.map((s) => s.key).sort()
+)
+const live = (await get("placements")).items
+assert.equal(new Set(live.map((p) => p.slot)).size, live.length)
+for (const [url, keys] of Object.entries(locations)) {
+  const html = await page(url)
+  const tags = [...html.matchAll(/<img\b[^>]*data-placement="([^"]+)"[^>]*>/g)]
+  for (const name of keys) {
+    const match = tags.filter((t) => t[1] === name)
+    const record = live.find((p) => p.slot === name)
+    const original = slots.find((s) => s.key === name)
+    if (name === "journal-lead" && !list.lead.cover && (!record?.image || record.image.original))
+      continue
+    assert.equal(match.length, 1, name)
+    const src = match[0][0].match(/\ssrc="([^"]+)"/)?.[1]
+    if (
+      name === "journal-lead" &&
+      (!record?.image || record.image.original) &&
+      src === list.lead.cover?.src
+    )
+      continue
+    assert.equal(src, record?.image?.src ?? original.file, name)
+    if (record?.mobileImage)
+      assert.ok(
+        html.includes('srcSet="' + record.mobileImage.src + '"') ||
+          html.includes('srcset="' + record.mobileImage.src + '"'),
+        name
+      )
+  }
+}
+for (const item of slots) {
+  const record = live.find((p) => p.slot === item.key)
+  const fallback = await fetch(viewer + item.file)
+  assert.equal(fallback.status, 200, item.key)
+  assert.match(fallback.headers.get("content-type"), /^image\/avif/)
+  await fallback.body.cancel()
+  if (!record) continue
+  assert.ok(record.image && typeof record.image.original === "boolean", item.key)
+  if (!item.mobile) assert.equal(record.mobileImage, null)
+  for (const img of [record.image, record.mobileImage].filter(Boolean)) {
+    assert.ok(img.src.startsWith("/editorial-media/placements/" + item.key + "/"))
+    const file = await fetch(viewer + img.src)
+    assert.equal(file.status, 200, item.key)
+    assert.match(file.headers.get("cache-control"), /no-store/)
+    assert.match(file.headers.get("content-type"), /^image\//)
+    assert.ok((await file.arrayBuffer()).byteLength > 100)
+  }
+}
 console.log({
+  websiteLocations: slots.length,
+  publishedLocations: live.length,
   articles: all.length,
   images: covers,
   categories: topics.length,

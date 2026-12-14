@@ -1,8 +1,14 @@
 {
   "extends": "../tsconfig.json",
   "compilerOptions": {
-    "paths": { "@/*": ["../src/*"] }
+    "paths": { "@/*": ["../src/*"], "@review/*": ["./*"] }
   },
-  "include": ["next-env.d.ts", "app/**/*.tsx", "app/**/*.ts", "components/**/*.tsx", ".next/types/**/*.ts"],
+  "include": [
+    "next-env.d.ts",
+    "app/**/*.tsx",
+    "app/**/*.ts",
+    "components/**/*.tsx",
+    ".next/types/**/*.ts"
+  ],
   "exclude": ["node_modules"]
 }

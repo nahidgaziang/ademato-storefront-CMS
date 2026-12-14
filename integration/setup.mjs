@@ -1,3 +1,4 @@
+import { prepareTemplates } from "./templates.mjs"
 import { execFileSync } from "node:child_process"
 import {
   copyFileSync,
@@ -81,6 +82,7 @@ mkdirSync(optimized, { recursive: true })
 for (const logo of ["logo-light.avif", "logo-dark.avif"]) {
   copyFileSync(join(dest, "public", "optimized", logo), join(optimized, logo))
 }
+prepareTemplates(dest, review)
 cpSync(join(import.meta.dirname, "review"), review, { recursive: true })
 copyFileSync(join(dest, "postcss.config.mjs"), join(review, "postcss.config.mjs"))
 const fonts = join(review, "public", "fonts")
@@ -105,4 +107,4 @@ if (process.platform === "win32") {
     ].join("\r\n")
   )
 }
-console.log("Prepared Journal review at", review, "from", revision)
+console.log("Prepared storefront review at", review, "from", revision)

@@ -10,8 +10,18 @@ export const position = (image: ImageData) => ({
   objectPosition: image.focalX + "% " + image.focalY + "%",
 })
 
-// Editorial navigation stays local. Commerce links lead to the public site
-// only when deliberately followed, with no server-side requests or prefetch.
+// Inventory filters, product links and non-review routes stay on the public site.
+export const reviewPaths = new Set([
+  "/",
+  "/about",
+  "/wholesale",
+  "/contact",
+  "/shop",
+  "/archive",
+  "/authenticity",
+  "/press",
+  "/careers",
+])
 export function destination(href: string) {
   if (href.startsWith("#") || /^\/journal(?:[/?#]|$)/.test(href)) return href
   return href.startsWith("/") ? site + href : href

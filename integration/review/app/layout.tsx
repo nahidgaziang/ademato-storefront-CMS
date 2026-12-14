@@ -4,7 +4,8 @@ import { Suspense, type ReactNode } from "react"
 import { Header } from "../components/header"
 import { Footer } from "../components/footer"
 import { RouteProgress } from "@/components/ui/route-progress"
-import { directory, menu } from "./content"
+import { WebsiteMedia } from "./website-image"
+import { directory, menu, placements, withArtwork } from "./content"
 import { site } from "./catalog"
 
 export const metadata = {
@@ -14,7 +15,7 @@ export const metadata = {
 }
 export const dynamic = "force-dynamic"
 export default async function Layout({ children }: { children: ReactNode }) {
-  const [topics, pick] = await Promise.all([directory(), menu()])
+  const [topics, pick, images] = await Promise.all([directory(), menu(), placements()])
   return (
     <html lang="en">
       <body className="bg-background text-foreground font-sans antialiased">
@@ -27,11 +28,16 @@ export default async function Layout({ children }: { children: ReactNode }) {
         <Suspense fallback={null}>
           <RouteProgress />
         </Suspense>
-        <Header categories={topics?.items ?? []} featured={pick?.menu ?? null} />
-        <div id="main-content" tabIndex={-1} className="outline-none">
-          {children}
-        </div>
-        <Footer />
+        <WebsiteMedia items={images}>
+          <Header
+            categories={topics?.items ?? []}
+            featured={withArtwork(pick?.menu, images, "editorial-menu") ?? null}
+          />
+          <div id="main-content" tabIndex={-1} className="outline-none">
+            {children}
+          </div>
+          <Footer />
+        </WebsiteMedia>
       </body>
     </html>
   )

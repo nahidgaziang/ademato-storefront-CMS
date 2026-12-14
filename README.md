@@ -14,17 +14,17 @@ Use Node.js 24.24.0, npm and a dedicated PostgreSQL database. PostgreSQL 17 is t
 
 ## Isolated storefront review
 
-The isolated app uses the storefront’s Journal layout, shared styles, navigation, footer, category listings, story cards and breadcrumbs. The server fetches published articles, topics and editorial selections from the CMS. The local build uses the storefront’s dependency lock and local copies of Inter and Cormorant Garamond.
+The isolated app renders the homepage, Journal, About, Wholesale, Authenticity, Careers and Press using the storefront templates and shared styles. Shop, Archive and Contact show their real banners with links to the public services. The review excludes the homepage inventory feed, inventory grids, contact form, analytics, newsletter submission and third-party embeds. The browser retrieves published photographs through a local proxy. The delivery credential stays on the server.
 
 1. Set `STOREFRONT_READ_TOKEN` in the CMS's private `.env` to a fresh 32-byte random lowercase hex value. Generate it separately from `PAYLOAD_SECRET`. Restart the CMS after adding or rotating this key. Missing or malformed keys disable the delivery API.
 2. From this CMS directory, run `node --env-file=.env integration/setup.mjs <storefront-path> <new-sibling-directory>`. Use a trusted, clean storefront checkout. The script copies tracked application files and assets without Git history, deployments or environment files. Windows skips the unused image with two vertical bars in its filename. The destination records the source revision. Running setup again against that revision refreshes the review files and server credential. Use a new directory for a different revision.
 3. In the destination directory run `npm ci --legacy-peer-deps`, then `node node_modules/next/dist/bin/next build review --webpack`. Start the reader with `node node_modules/next/dist/bin/next start review -H 127.0.0.1 -p 3100`. Keep the generated environment files private.
-4. Open [the local Journal](http://127.0.0.1:3100/journal). Publish an article in the CMS and refresh the reader. A new draft must leave the published page unchanged. Archive it to withdraw the page. The reader fetches each request without persistent caching and shows an unavailable message if the CMS cannot be reached.
-5. With the imported Journal and both local servers running, return to the CMS directory and run `node --env-file=.env integration/verify.mjs`. This read-only check compares the published API with article and topic pages, metadata, image responses, the Journal sitemap and redirects.
+4. Open [the homepage](http://127.0.0.1:3100/) or [the local Journal](http://127.0.0.1:3100/journal). Publish an article in the CMS and refresh the reader. A new draft must leave the published page unchanged. Archive it to withdraw the page. The reader fetches each request without persistent caching and shows an unavailable message if the CMS cannot be reached.
+5. With the Journal and website image catalog imported and both local servers running, return to the CMS directory and run `node --env-file=.env integration/verify.mjs`. This read-only check verifies the 24 catalog entries, published photographs, local fallbacks, articles, topic pages, metadata, Journal sitemap and redirects. Open the desktop Editorial menu in a browser to check its featured photograph.
 
-The setup command refreshes the generated `review/` directory. It applies `integration/storefront.patch` to copies of the header, footer and listing components from the snapshot. A failing patch means those templates need review against that source revision. Make changes in the CMS integration files so they survive a refresh.
+The setup command uses `integration/templates.mjs` to prepare presentation components, the three banner sections and local fallback photographs from the snapshot. It refreshes the generated `review/` directory. It applies `integration/storefront.patch` to copies of the header, footer and listing components from the snapshot. A failing patch means those templates need review against that source revision. Make changes in the CMS integration files so they survive a refresh.
 
-The Journal stays local, including its category pages, article links and image requests. Other storefront links and intentional search submissions open the public site. There is no inventory sync, autocomplete, analytics or newsletter submission in the review app. The review pages always request no indexing. The [local sitemap](http://127.0.0.1:3100/sitemap.xml) contains only Journal URLs and uses public canonical addresses. Social image URLs use the loopback reader. Set `REVIEW_ORIGIN` to its loopback HTTP origin if testing on a different port.
+The supported page routes and all placement image requests stay local. Inventory filters, watch listings, commerce actions and intentional search submissions open the public site. The review pages always request no indexing. The [local sitemap](http://127.0.0.1:3100/sitemap.xml) contains only Journal URLs and uses public canonical addresses. Social image URLs use the loopback reader. Set `REVIEW_ORIGIN` to its loopback HTTP origin if testing on a different port.
 
 ### Published content API
 
@@ -37,7 +37,7 @@ Send server-side GET requests under `/api/storefront/` with `Authorization: Bear
 | `journal/{slug}` | Article, formatted body, byline, gallery, SEO and ordered related cards. A former slug returns 308 with a storefront-relative location. Missing and withdrawn stories return 404. |
 | `categories` | Topics represented by published stories. |
 | `featured` | Lead card in `article`, editorial menu card in `menu` and lead selection mode in `selection` (manual or latest). Cards are null if nothing is published. |
-| `placements` | Published image selections and optional mobile overrides. |
+| `placements` | Published primary images, optional phone overrides, focal coordinates and a flag indicating each slot’s original photograph. |
 | `sitemap` | Self-canonical, indexable articles and their topic addresses with modification dates. |
 
 Image references use `/editorial-media/{journal-or-placements}/{slug-or-slot}/{key}`. The review server forwards the final three segments to the authenticated API. Each read verifies that the published record still uses that file. Treat the URLs as temporary review paths. Public asset delivery, merging Journal URLs into the full storefront sitemap and production cache invalidation remain separate deployment steps.
@@ -109,6 +109,21 @@ Editors and administrators can open **Website images** on the dashboard or under
 4. **Save Draft** preserves the current published selection. **Publish changes** updates this CMS. Use **Revert to published** to discard pending edits or **Versions** to recover an older selection. Each location retains up to 20 versions.
 
 Files used by a website image or retained version cannot be deleted, overwritten or destructively cropped in place. Prepare a separate image for a different crop. Selecting a replacement changes the filename in the preview URL. Media metadata changes are shared across uses.
+
+### Verify website photographs
+
+Refresh the page after publishing. A draft leaves the previous publication in place. Below 768 CSS pixels a phone override replaces the primary image, including its focal point and alternative text. The Shop background stays decorative. A failed phone image retries the primary. A missing placement or unavailable image falls back to the original AVIF in the isolated snapshot. Removing a placement therefore restores its original photograph. The original Wholesale showcase uses its responsive storefront crops. Replacements use the selected image’s focal point.
+
+The Journal lead and desktop menu normally follow their featured stories. Publishing a separate website photograph overrides the promotional image without changing the article cover, title or destination. Re-select the original catalog photograph to resume following the story, and clear any mobile override. An unavailable Journal promotion falls back to the published article cover when possible. If the CMS is offline, the Journal shows its unavailable state and the other nine pages use local photographs.
+
+| Page | Placements |
+| --- | --- |
+| [Home](http://127.0.0.1:3100/) | Banner, network and standard |
+| [About](http://127.0.0.1:3100/about) | Four journey photographs, six portraits and the difference section |
+| [Wholesale](http://127.0.0.1:3100/wholesale) | Showcase and portal |
+| [Journal](http://127.0.0.1:3100/journal) | Lead and desktop Editorial menu |
+| [Shop](http://127.0.0.1:3100/shop), [Archive](http://127.0.0.1:3100/archive), [Contact](http://127.0.0.1:3100/contact) | One banner each |
+| [Authenticity](http://127.0.0.1:3100/authenticity), [Careers](http://127.0.0.1:3100/careers), [Press](http://127.0.0.1:3100/press) | One editorial photograph each |
 
 ### Initialize website images
 

@@ -74,3 +74,20 @@ footer .grid > * {
 article blockquote > p {
   font: inherit;
 }
+
+/* On narrow crops the watch dial can sit behind the text. Keep the
+   existing gradients and add contrast only beneath the phone copy. */
+@media (width < 40rem) {
+  .home-banner-copy {
+    isolation: isolate;
+    text-shadow: 0 1px 5px rgb(0 0 0 / 65%);
+  }
+  .home-banner-copy::before {
+    content: "";
+    position: absolute;
+    z-index: -1;
+    inset: -7rem -1.25rem -2.5rem;
+    pointer-events: none;
+    background: linear-gradient(transparent, rgb(5 14 11 / 52%) 30%, rgb(5 14 11 / 46%));
+  }
+}

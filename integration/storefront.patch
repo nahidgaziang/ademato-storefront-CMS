@@ -2,7 +2,7 @@ diff --git a/components/header.tsx b/components/header.tsx
 index 3de1128..43e0f45 100644
 --- a/components/header.tsx
 +++ b/components/header.tsx
-@@ -1,9 +1,8 @@
+@@ -1,9 +1,9 @@
  "use client"
 
  import { useEffect, useRef, useState } from "react"
@@ -10,6 +10,7 @@ index 3de1128..43e0f45 100644
  import { ROLEX_BRAND, ROLEX_MODELS, YEAR_FACETS, buildShopHref } from "@/lib/shop/taxonomy"
 -import Link from "next/link"
 +import Link from "../app/link"
++import WebsiteImage from "../app/website-image"
  import Image from "next/image"
  import { Search, Menu, X, ChevronDown, ChevronRight, UserRound } from "lucide-react"
  import { usePathname } from "next/navigation"
@@ -96,7 +97,8 @@ index 3de1128..43e0f45 100644
                            >
 -                            <div className="relative mb-4 aspect-4/3 overflow-hidden">
 +                            {featured.cover && <div className="relative mb-4 aspect-4/3 overflow-hidden">
-                               <Image
+-                              <Image
++                              <WebsiteImage placement="editorial-menu"
 -                                src={EDITORIAL_FEATURED.image}
 -                                alt={EDITORIAL_FEATURED.title}
 +                                src={featured.cover.src}
