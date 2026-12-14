@@ -3,6 +3,8 @@ import "./review.css"
 import { Suspense, type ReactNode } from "react"
 import { Header } from "../components/header"
 import { Footer } from "../components/footer"
+import { ConsentBanner } from "@/components/consent-banner"
+import { ReviewNotice } from "./review-notice"
 import { RouteProgress } from "@/components/ui/route-progress"
 import { WebsiteMedia } from "./website-image"
 import { directory, menu, placements, withArtwork } from "./content"
@@ -37,6 +39,8 @@ export default async function Layout({ children }: { children: ReactNode }) {
             {children}
           </div>
           <Footer />
+          <ReviewNotice />
+          <ConsentBanner />
         </WebsiteMedia>
       </body>
     </html>
