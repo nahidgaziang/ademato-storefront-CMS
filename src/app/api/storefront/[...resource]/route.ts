@@ -6,6 +6,7 @@ import config from "@payload-config"
 import { retired, relationshipID } from "../../../../collections/journal"
 import { resolveCopy, journal } from "../../../../seo/defaults"
 import { published } from "../../../../seo/published"
+import { destination } from "../../../../collections/topicPaths"
 import { article, card, placement, topics, type Assets } from "../../../../storefront/serialize"
 
 export const dynamic = "force-dynamic"
@@ -190,7 +191,10 @@ async function detail(payload: Payload, slug: string, assets?: Assets) {
       select: { article: true },
     })
   ).docs
-  if (!record || typeof record.article !== "number") return missing()
+  if (!record || typeof record.article !== "number") {
+    const target = !assets && await destination(payload, slug, published)
+    return target ? moved(target) : missing()
+  }
   const [doc] = (
     await payload.find({
       collection: "posts",
@@ -253,6 +257,10 @@ async function serve(request: Request, resource: string[]) {
     return missing()
   }
   if (!key) return name === "journal" ? detail(payload, slug) : missing()
+  if (name === "categories") {
+    const target = await destination(payload, slug + "/" + key, published)
+    return target ? moved(target) : missing()
+  }
   if (!/^[a-f0-9]{32}$/.test(key)) return missing()
   const assets: Assets = new Map()
   if (name === "journal") await detail(payload, slug, assets)

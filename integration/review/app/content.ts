@@ -22,7 +22,7 @@ export async function data<T>(path: string): Promise<T | null> {
   if (response?.status === 404) notFound()
   if (response?.status === 308) {
     const url = response.headers.get("location")
-    if (url && /^\/journal(\/[a-z0-9-]+)?$/.test(url)) permanentRedirect(url)
+    if (url && /^\/journal(\/[a-z0-9-]+){0,2}$/.test(url)) permanentRedirect(url)
   }
   return response?.ok ? response.json().catch(() => null) : null
 }

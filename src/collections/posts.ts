@@ -113,9 +113,19 @@ export const posts: CollectionConfig = {
         }
         data.createdBy = operation === "create" ? user.id : originalDoc.createdBy
         const originalDate = operation === "create" && importing(req) && data.publishedAt
+        const assigned = merged.publicationDate
+        if (
+          assigned &&
+          (!Number.isFinite(Date.parse(assigned)) || Date.parse(assigned) > Date.now())
+        )
+          throw new APIError(
+            "Choose a past publication date. Use Schedule publish for future releases.",
+            400
+          )
         data.publishedAt =
-          originalDoc?.publishedAt ||
-          (data._status === "published" ? originalDate || new Date().toISOString() : null)
+          data._status === "published"
+            ? assigned || originalDoc?.publishedAt || originalDate || new Date().toISOString()
+            : originalDoc?.publishedAt || null
         data.publicModifiedAt =
           data._status === "published"
             ? originalDate || new Date().toISOString()
@@ -276,8 +286,20 @@ export const posts: CollectionConfig = {
       },
     },
     {
+      name: "publicationDate",
+      label: "Publication date override",
+      type: "date",
+      access: { create: editorial, update: editorial },
+      admin: {
+        position: "sidebar",
+        date: { pickerAppearance: "dayAndTime" },
+        description:
+          "Optional past date for the byline. Applies on publication. Use Schedule publish for a future release.",
+      },
+    },
+    {
       name: "publishedAt",
-      label: "First published",
+      label: "Published date",
       type: "date",
       admin: {
         readOnly: true,

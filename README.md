@@ -52,7 +52,11 @@ Image references use `/editorial-media/{journal-or-placements}/{slug-or-slot}/{k
 
 Use **New article** to write an article. You can save an incomplete draft. Before publishing, supply a title, unique lowercase slug, excerpt, article body, public author, category and matching subcategory. Changing the category clears the subcategory. Saving another draft preserves the published version. The editor keeps up to 50 revisions per article.
 
-**Created by** records the staff account that created the article. **First published** shows the original publication time in UTC. The CMS fills both automatically. **Author** is a public byline and carries no login privileges.
+**Created by** records the staff account that created the article. **Author** is the public byline. **Published date** shows the public timestamp in UTC. It defaults to the first publication. Editors and administrators can set **Publication date override** to a past date for the byline, listing order and structured data. It takes effect on publication. Clearing the override keeps the last published date. Use **Schedule publish** for future releases.
+
+Administrators can open **Administration → Activity history** to review changes by staff role and account ID, action, time and record. Entries start when the migration is installed. They remain available after deletion of the source record. Staff cannot create, change or delete history entries through the API. To read the original wording of an article, open the article’s versions.
+
+Changing a category or subcategory slug preserves the old URL, including the former paths of children. Old paths redirect directly to the latest address while the topic has published articles. Empty topics return 404. Previous addresses stay reserved.
 
 Editors and administrators manage **Authors**, **Categories** and **Subcategories** under **Journal**. Contributors can select existing entries. Remove references from articles and check retained revisions before deleting an entry or moving a subcategory. Article and category slugs share the same URL space.
 
@@ -77,6 +81,8 @@ Type `/` on an empty line in the article body and choose a block.
 Run `npm run refresh:watch-links` from the CMS directory to build or refresh the local search index from the public sitemap. The ignored `watch-links.json` file contains paths only. Search uses this snapshot until the next manual refresh. Verify the destination and availability before publishing. Pasting a listing URL also works without the snapshot.
 
 ## Import the existing Journal
+
+For initial staging setup, provision a separate database, media directory, administrator and secrets. Never copy a local review database to staging. Follow the Journal import instructions below using **`npm run seed:staging`** in place of `npm run import:journal`. The staging command first checks the source paths and slugs of existing articles and drafts against the ten originals, and stops if it detects unrelated records. Run it once in dry-run mode before enabling `JOURNAL_APPLY=1`. Use the normal placement import afterwards.
 
 Run this one-time migration from the CMS directory in an isolated environment. Use a trusted checkout of the original storefront. The command loads its TypeScript Journal modules and Next.js redirect configuration. It needs access to the original AVIF files under `public/optimized`. It never writes to the storefront.
 
@@ -143,6 +149,8 @@ The local Next.js server starts the Payload queue on startup and checks for due 
 
 ## Search and social sharing
 
+For a captioned photograph, review the suggested description in the media editor or social preview. The suggestion uses the first caption sentence and removes common credit and introductory phrases. Select it to fill the editable field, check it against the photograph and save. Suggestions never overwrite descriptions automatically.
+
 1. Open an article and expand **Search and social sharing (SEO)**. The search and social previews respond to edits before saving. The title, excerpt and cover supply defaults. You can override the SEO title, meta description, social copy, photograph and alternative text independently. Check the 1200 × 630 crop.
 2. Add a focus phrase and optional comma-separated secondary phrases. The review checks length, headings, image descriptions, word use and internal links. Suggestions use local article text. The eight checks are editorial guidance and carry no ranking guarantee. Keywords stay in the CMS.
 3. Review the suggested slug before applying it. Saving checks for conflicts with articles, categories and reserved addresses. Leave the canonical URL empty to follow the slug, or specify a preferred article under `https://www.adematowatches.com/journal/`. **Exclude from search results and the sitemap** sets the intended storefront directive to `noindex, follow`. It does not restrict access to an article.
@@ -170,6 +178,8 @@ Sharp generates WebP previews (320 × 240), Journal thumbnails (1200 × 900), co
 Local files live in `uploads/` outside the public directory. Only signed-in staff can download them. Back up that directory with PostgreSQL. This instance has no R2 credentials and does not change storefront images or inventory sync.
 
 ## Verification
+
+Keep the test CMS in its own working directory with its own `uploads/` folder matching the test database. For timed jobs, use a migrated loopback database with a name ending in `_test`, imported articles, and the same test configuration as the running worker. Set `CMS_ORIGIN` and `CMS_TEST_ORIGIN` to that test server. Run `npm run payload -- run tests/schedule.ts`. The check queues publication and withdrawal, observes both states through the published API, verifies staff history and removes the temporary article.
 
 Run `npm run typecheck` and `npm run build`. After changing the schema or registered components, run `npm run generate`. For a schema change, also run `npm run payload -- migrate:create descriptive_name`, review the SQL and test it against a disposable database.
 

@@ -83,7 +83,14 @@ const content = {
 }
 
 test("Private routes reject anonymous readers", async () => {
-  for (const path of ["authors", "categories", "subcategories", "placements"]) {
+  for (const path of [
+    "authors",
+    "categories",
+    "subcategories",
+    "placements",
+    "activity",
+    "topic-paths",
+  ]) {
     await api(path, { expected: denied })
   }
   await api("posts?draft=true", { expected: denied })
@@ -464,6 +471,83 @@ test("Published SEO, private social images, sitemap visibility and redirect hist
   assert.ok(!(await sitemap()).includes(key))
 })
 
+test("Topic history, editorial dates, version restore and protected activity", async (t) => {
+  const { token } = await login(email, password)
+  const create = async (name, data) => {
+    const { doc } = await api(name, { token, method: "POST", data })
+    return doc
+  }
+  const change = async (path, data, expected) =>
+    (await api(path, { token, method: "PATCH", data, expected })).doc
+  const prefix = "history-" + randomUUID()
+  let section, child, post
+  t.after(async () => {
+    for (const path of [
+      post && "posts/" + post.id,
+      child && "subcategories/" + child.id,
+      section && "categories/" + section.id,
+    ])
+      if (path) await api(path, { token, method: "DELETE" })
+  })
+  section = await create("categories", { name: prefix, slug: prefix })
+  child = await create("subcategories", {
+    name: prefix,
+    category: section.id,
+    slug: prefix + "-sub",
+  })
+  const author = (await api("authors?where[slug][equals]=ademato-editorial", { token })).docs[0].id
+  const date = "2021-01-12T00:00:00.000Z"
+  post = await create("posts", {
+    title: "First edition",
+    excerpt: "First edition of the guide.",
+    slug: prefix + "-story",
+    content,
+    author,
+    category: section.id,
+    subcategory: child.id,
+    publicationDate: date,
+    _status: "published",
+  })
+  const path = "posts/" + post.id
+  assert.equal(post.publishedAt, date)
+  const revision = (await api("posts/versions?where[parent][equals]=" + post.id, { token })).docs[0]
+  await change(path, { publicationDate: "2099-01-01T00:00:00.000Z", _status: "published" }, [400])
+  await change(path, { title: "Second edition", _status: "published" })
+  await api("posts/versions/" + revision.id, { token, method: "POST" })
+  assert.equal((await api(path, { token })).title, "First edition")
+  await change("categories/" + section.id, { slug: prefix + "-new" })
+  await change("subcategories/" + child.id, { slug: prefix + "-child" })
+  await change("categories/" + section.id, { slug: prefix + "-final" })
+  await change(path + "?draft=true", { slug: prefix, _status: "draft" }, [409])
+  const viewer = process.env.STOREFRONT_TEST_ORIGIN
+  if (viewer) {
+    assert.match(viewer, /^http:\/\/127\.0\.0\.1:\d+$/)
+    for (const old of [prefix, prefix + "/" + child.slug, prefix + "-new/" + child.slug]) {
+      const res = await fetch(viewer + "/journal/" + old, { redirect: "manual" })
+      const target =
+        "/journal/" + prefix + "-final" + (old.includes("/") ? "/" + prefix + "-child" : "")
+      assert.equal(res.status, 308, old)
+      assert.equal(new URL(res.headers.get("location"), viewer).pathname, target)
+      assert.equal((await fetch(viewer + target, { redirect: "manual" })).status, 200)
+    }
+  }
+  await api(path, { token, method: "DELETE" })
+  const id = post.id
+  post = null
+  if (viewer)
+    assert.equal((await fetch(viewer + "/journal/" + prefix, { redirect: "manual" })).status, 404)
+  const history = await api("activity?where[resource][equals]=posts&where[record][equals]=" + id, {
+    token,
+  })
+  for (const action of ["publish", "restore revision", "delete"])
+    assert.ok(
+      history.docs.some((entry) => entry.action === action),
+      action
+    )
+  await api("activity/" + history.docs[0].id, { token, method: "DELETE", expected: denied })
+  await api("activity", { token, method: "POST", data: { action: "fake" }, expected: denied })
+})
+
 test("Concurrent draft edits cannot reserve the same slug", async (t) => {
   const { token } = await login(email, password)
   const ids = []
@@ -514,6 +598,8 @@ test("Editorial roles, draft ownership and published revisions", async (t) => {
   }
   const editor = await staff("editor")
   const author = await staff("contributor")
+  for (const user of [editor, author])
+    await api("activity", { token: user.token, expected: denied })
   await api("globals/featured", { token: author.token, expected: denied })
   await api("globals/featured", {
     token: author.token,
@@ -602,13 +688,18 @@ test("Editorial roles, draft ownership and published revisions", async (t) => {
   const { doc } = await api("posts?draft=true&depth=0", {
     method: "POST",
     token: author.token,
-    data: { title: data.title, _status: "draft", createdBy: other.user.id },
+    data: {
+      title: data.title,
+      _status: "draft",
+      createdBy: other.user.id,
+      publicationDate: "2020-02-03T00:00:00.000Z",
+    },
   })
   articleId = doc.id
   const path = "posts/" + articleId
   assert.equal(doc._status, "draft")
   assert.equal(doc.createdBy, author.user.id)
-  assert.ok(!doc.author && !doc.publishedAt)
+  assert.ok(!doc.author && !doc.publishedAt && !doc.publicationDate)
   assert.match(await preview(articleId, author.token), /Field notes/)
   assert.doesNotMatch(await preview(articleId, null, 404), /Field notes/)
   assert.doesNotMatch(await preview(articleId, other.token, 404), /Field notes/)
@@ -682,6 +773,15 @@ test("Editorial roles, draft ownership and published revisions", async (t) => {
   await dashboardStatus(editor.token, articleId, "Published")
   assert.ok(live.publishedAt)
   assert.notEqual(live.publishedAt, "2001-01-01T00:00:00.000Z")
+  const events = await api(
+    "activity?where[resource][equals]=posts&where[record][equals]=" + articleId,
+    { token: admin.token }
+  )
+  assert.ok(
+    events.docs.some(
+      (entry) => entry.action === "publish" && entry.actor === "editor #" + editor.user.id
+    )
+  )
   await api("authors/" + bylineId, { method: "DELETE", token: editor.token, expected: [409] })
   await api(path + "?draft=true", {
     method: "PATCH",

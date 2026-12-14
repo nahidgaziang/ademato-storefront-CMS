@@ -104,6 +104,29 @@ try {
   ).docs
   assert(user?.role === "administrator", "An existing administrator is required.")
   const options = { user, overrideAccess: false, depth: 0, context: { journalImport: true } }
+  // A staging seed must come from the original source, never a copy of a
+  // working database containing review articles, test users or revisions.
+  if (process.env.JOURNAL_STAGING_SEED === "1") {
+    const allowed = new Set(stories.map((story) => "/journal/" + story.slug))
+    for (const draft of [false, true]) {
+      const result = await payload.find({
+        ...options,
+        collection: "posts",
+        draft,
+        pagination: false,
+        select: { sourcePath: true, slug: true },
+      })
+      assert(
+        result.docs.every(
+          (post) =>
+            post.sourcePath &&
+            allowed.has(post.sourcePath) &&
+            post.sourcePath === "/journal/" + post.slug
+        ),
+        "Staging seed blocked. Use a clean migrated database without local test articles or drafts."
+      )
+    }
+  }
   const [author] = (
     await payload.find({
       ...options,

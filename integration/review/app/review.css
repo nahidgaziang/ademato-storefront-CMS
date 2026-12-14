@@ -75,6 +75,15 @@ article blockquote > p {
   font: inherit;
 }
 
+/* Inter is wider than the fallback font. Reserve the second button row
+   before fonts load so the bottom-aligned copy doesn't jump upward. */
+@media (width < 26rem) {
+  .home-banner-copy > .flex {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+}
+
 /* On narrow crops the watch dial can sit behind the text. Keep the
    existing gradients and add contrast only beneath the phone copy. */
 @media (width < 40rem) {

@@ -1,7 +1,7 @@
 import type { Metadata } from "next"
 import { notFound } from "next/navigation"
 import { SubcategoryListing } from "../../../../components/journal/category-listing"
-import { directory, listing, pageNumber } from "../../../content"
+import { data, directory, listing, pageNumber } from "../../../content"
 import { sectionMetadata } from "../../../seo"
 import { Pages, Unavailable } from "../../../state"
 
@@ -15,7 +15,11 @@ async function resolve({ params, searchParams }: Props) {
   if (!topics) return null
   const category = topics.items.find((c) => c.slug === slug)
   const child = category?.subcategories.find((s) => s.slug === sub)
-  if (!category || !child) notFound()
+  if (!category || !child) {
+    if (!/^[a-z0-9-]{1,120}$/.test(slug) || !/^[a-z0-9-]{1,120}$/.test(sub)) notFound()
+    // The reader follows only validated internal 308s. Keep outages distinct from 404s.
+    return data<never>("categories/" + slug + "/" + sub)
+  }
   return { category, child, topics, page: pageNumber((await searchParams).page) }
 }
 export async function generateMetadata(props: Props): Promise<Metadata> {

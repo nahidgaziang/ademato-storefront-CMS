@@ -1,5 +1,6 @@
 import { APIError, type GlobalConfig, type PayloadRequest, type Where } from "payload"
 import { editorial, relationshipID } from "./journal"
+import { logAction } from "./activity"
 
 export const liveArticles: Where = {
   _status: { equals: "published" },
@@ -32,6 +33,11 @@ export const featured: GlobalConfig = {
   },
   access: { read: editorial, update: editorial },
   hooks: {
+    afterChange: [
+      async ({ req, doc }) => {
+        await logAction(req, "featured", "update", doc)
+      },
+    ],
     beforeChange: [
       async ({ req, data, originalDoc }) => {
         const merged = { ...originalDoc, ...data }

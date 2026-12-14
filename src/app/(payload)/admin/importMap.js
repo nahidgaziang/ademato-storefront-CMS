@@ -32,6 +32,7 @@ import { FirstPublished as FirstPublished_dbb07d6dfaeeeffc8d431ec5939a8096 } fro
 import { Publish as Publish_9a69fbb676b1948749e0bbfeabaa2323 } from '../../../admin/PublishingControls'
 import { SaveDraft as SaveDraft_9a69fbb676b1948749e0bbfeabaa2323 } from '../../../admin/PublishingControls'
 import { Unpublish as Unpublish_9a69fbb676b1948749e0bbfeabaa2323 } from '../../../admin/PublishingControls'
+import { AltSuggestion as AltSuggestion_99377dccb2ad891d792c9279d4b53c8f } from '../../../admin/AltSuggestion'
 import { MediaUsage as MediaUsage_6f9bf0a8e3bc65cb30c25c61d20a3366 } from '../../../admin/MediaUsage'
 import { WebsitePreview as WebsitePreview_e6e2f84831bb9f7c029b497ab3b223b4 } from '../../../admin/WebsitePreview'
 import { WebsiteGallery as WebsiteGallery_ed60a1247242d45e994e8875e7330116 } from '../../../admin/WebsiteGallery'
@@ -76,6 +77,7 @@ export const importMap = {
   "/admin/PublishingControls#Publish": Publish_9a69fbb676b1948749e0bbfeabaa2323,
   "/admin/PublishingControls#SaveDraft": SaveDraft_9a69fbb676b1948749e0bbfeabaa2323,
   "/admin/PublishingControls#Unpublish": Unpublish_9a69fbb676b1948749e0bbfeabaa2323,
+  "/admin/AltSuggestion#AltSuggestion": AltSuggestion_99377dccb2ad891d792c9279d4b53c8f,
   "/admin/MediaUsage#MediaUsage": MediaUsage_6f9bf0a8e3bc65cb30c25c61d20a3366,
   "/admin/WebsitePreview#WebsitePreview": WebsitePreview_e6e2f84831bb9f7c029b497ab3b223b4,
   "/admin/WebsiteGallery#WebsiteGallery": WebsiteGallery_ed60a1247242d45e994e8875e7330116,

@@ -3,6 +3,7 @@
 import { useField, useFormFields } from "@payloadcms/ui"
 import { useEffect, useMemo, useState } from "react"
 import { analyze } from "../seo/analyze"
+import { descriptionFromCaption } from "./AltSuggestion"
 import { resolveCopy, site, slugFromTitle, validCanonical } from "../seo/defaults"
 import type { Media } from "../payload-types"
 import "./seo.css"
@@ -35,7 +36,7 @@ function usePhotos(ids: string) {
       const docs: Media[] = []
       for (let i = 0; i < list.length; i += 50) {
         const url =
-          "/api/media?depth=0&limit=50&select[alt]=true&select[updatedAt]=true&where[id][in]=" +
+          "/api/media?depth=0&limit=50&select[alt]=true&select[caption]=true&select[updatedAt]=true&where[id][in]=" +
           list.slice(i, i + 50).join(",")
         const response = await fetch(url, { signal: controller.signal })
         if (!response.ok) throw Error()
@@ -85,6 +86,7 @@ export function SeoReview() {
   const photo = photos?.find((p) => p.id === Number(override || cover))
   const socialAlt = useText("socialAlt")
   const alt = socialAlt || photo?.alt
+  const suggestedAlt = descriptionFromCaption(photo?.caption)
   const missing = ids.filter((id) => !photos?.find((p) => p.id === id)?.alt?.trim()).length
   const suggestion = slugFromTitle(title)
   const focusCount = metrics.uses(focus || "")
@@ -164,6 +166,11 @@ export function SeoReview() {
             <span>{copy.socialDescription}</span>
           </div>
           {photo && <p>Alternative text · {alt || "Missing"}</p>}
+          {suggestedAlt && suggestedAlt !== alt && (
+            <button type="button" onClick={() => setAlt(suggestedAlt)}>
+              Use caption suggestion · {suggestedAlt}
+            </button>
+          )}
           {photo && !socialAlt && photo.alt && (
             <button type="button" onClick={() => setAlt(photo.alt)}>
               Use library description as a starting point

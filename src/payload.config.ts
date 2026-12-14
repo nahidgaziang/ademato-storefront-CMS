@@ -15,6 +15,8 @@ import { posts } from "./collections/posts"
 import { placements } from "./collections/placements"
 import { journalPaths } from "./collections/seo"
 import { featured } from "./collections/curation"
+import { activity, audited } from "./collections/activity"
+import { topicPaths } from "./collections/topicPaths"
 import { editorialBlocks } from "./collections/blocks"
 import { authors, categories, subcategories } from "./collections/journal"
 
@@ -57,14 +59,16 @@ export default buildConfig({
   upload: { limits: { fileSize: maxUploadBytes, files: 1 }, abortOnLimit: true },
   globals: [featured],
   collections: [
-    users(origin.protocol === "https:"),
-    posts,
+    activity,
+    topicPaths,
+    audited(users(origin.protocol === "https:")),
+    audited(posts),
     journalPaths,
-    media,
-    placements,
-    authors,
-    categories,
-    subcategories,
+    audited(media),
+    audited(placements),
+    audited(authors),
+    audited(categories),
+    audited(subcategories),
   ],
   editor: lexicalEditor({
     features: ({ defaultFeatures }) => [

@@ -14,6 +14,7 @@
     "typecheck": "tsc --noEmit",
     "create-admin": "payload run scripts/create-admin.ts",
     "import:journal": "payload run scripts/import-journal.ts",
+    "seed:staging": "payload run scripts/seed-staging.ts",
     "import:placements": "payload run scripts/import-placements.ts",
     "refresh:watch-links": "node scripts/refresh-watch-links.mjs",
     "migrate": "payload migrate",

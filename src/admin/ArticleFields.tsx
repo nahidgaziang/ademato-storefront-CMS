@@ -8,7 +8,7 @@ export function FirstPublished({ path }: DateFieldClientProps) {
   const { value } = useField<string | null>({ path })
   return (
     <div className="article-detail">
-      <span>First published</span>
+      <span>Published date</span>
       {value ? (
         <time dateTime={value}>
           {new Intl.DateTimeFormat("en-GB", {

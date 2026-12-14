@@ -67,6 +67,8 @@ export interface Config {
   };
   blocks: {};
   collections: {
+    activity: Activity;
+    'topic-paths': TopicPath;
     users: User;
     posts: Post;
     'journal-paths': JournalPath;
@@ -83,6 +85,8 @@ export interface Config {
   };
   collectionsJoins: {};
   collectionsSelect: {
+    activity: ActivitySelect<false> | ActivitySelect<true>;
+    'topic-paths': TopicPathsSelect<false> | TopicPathsSelect<true>;
     users: UsersSelect<false> | UsersSelect<true>;
     posts: PostsSelect<false> | PostsSelect<true>;
     'journal-paths': JournalPathsSelect<false> | JournalPathsSelect<true>;
@@ -140,6 +144,31 @@ export interface UserAuthOperations {
     email: string;
     password: string;
   };
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "activity".
+ */
+export interface Activity {
+  id: number;
+  actor: string;
+  action: string;
+  resource: string;
+  record: string;
+  label?: string | null;
+  updatedAt: string;
+  createdAt: string;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "topic-paths".
+ */
+export interface TopicPath {
+  id: number;
+  path: string;
+  topic: number;
+  updatedAt: string;
+  createdAt: string;
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
@@ -259,6 +288,10 @@ export interface Post {
   category: number | Category;
   subcategory: number | Subcategory;
   createdBy?: (number | null) | User;
+  /**
+   * Optional past date for the byline. Applies on publication. Use Schedule publish for a future release.
+   */
+  publicationDate?: string | null;
   publishedAt?: string | null;
   updatedAt: string;
   createdAt: string;
@@ -546,6 +579,14 @@ export interface PayloadLockedDocument {
   id: number;
   document?:
     | ({
+        relationTo: 'activity';
+        value: number | Activity;
+      } | null)
+    | ({
+        relationTo: 'topic-paths';
+        value: number | TopicPath;
+      } | null)
+    | ({
         relationTo: 'users';
         value: number | User;
       } | null)
@@ -621,6 +662,29 @@ export interface PayloadMigration {
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "activity_select".
+ */
+export interface ActivitySelect<T extends boolean = true> {
+  actor?: T;
+  action?: T;
+  resource?: T;
+  record?: T;
+  label?: T;
+  updatedAt?: T;
+  createdAt?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "topic-paths_select".
+ */
+export interface TopicPathsSelect<T extends boolean = true> {
+  path?: T;
+  topic?: T;
+  updatedAt?: T;
+  createdAt?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
  * via the `definition` "users_select".
  */
 export interface UsersSelect<T extends boolean = true> {
@@ -674,6 +738,7 @@ export interface PostsSelect<T extends boolean = true> {
   category?: T;
   subcategory?: T;
   createdBy?: T;
+  publicationDate?: T;
   publishedAt?: T;
   updatedAt?: T;
   createdAt?: T;

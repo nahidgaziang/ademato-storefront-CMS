@@ -7,6 +7,7 @@ import {
   type TextField,
 } from "payload"
 import { sql, type PostgresAdapter } from "@payloadcms/db-postgres"
+import { childPath, lockTopics, renameCategory, reserveTopic } from "./topicPaths"
 
 export const editorial = ({ req: { user } }: { req: PayloadRequest }) =>
   user?.role === "administrator" || user?.role === "editor"
@@ -80,6 +81,7 @@ export async function checkPath(
   if (tx && "execute" in tx) {
     await tx.execute(sql`SELECT pg_advisory_xact_lock(2421, hashtext(${slug}))`)
   }
+  if (collection === "posts") await reserveTopic(req, slug)
   const history = await req.payload.count({
     collection: "journal-paths",
     req,
@@ -173,8 +175,12 @@ export const categories: CollectionConfig = {
   fields: [{ ...name }, slugField(), { name: "tagline", type: "text", maxLength: 200 }],
   hooks: {
     beforeChange: [
-      async ({ req, data }) => {
-        await checkPath(req, data.slug, "categories")
+      async ({ req, data, originalDoc }) => {
+        await lockTopics(req)
+        const slug = data.slug ?? originalDoc?.slug
+        await checkPath(req, slug, "categories")
+        await reserveTopic(req, slug, originalDoc?.id)
+        if (originalDoc?.id) await renameCategory(req, originalDoc.id, originalDoc.slug, slug)
         return data
       },
     ],
@@ -212,6 +218,17 @@ export const subcategories: CollectionConfig = {
   hooks: {
     beforeChange: [
       async ({ operation, data, originalDoc, req }) => {
+        await lockTopics(req)
+        const parent = relationshipID(data.category ?? originalDoc?.category)
+        const previous = relationshipID(originalDoc?.category)
+        if (parent) {
+          const next = await childPath(req, parent, data.slug ?? originalDoc?.slug)
+          await reserveTopic(req, next, originalDoc?.id)
+          if (previous && originalDoc?.id) {
+            const old = await childPath(req, previous, originalDoc.slug)
+            if (old !== next) await reserveTopic(req, old, originalDoc.id, true)
+          }
+        }
         if (
           operation === "update" &&
           data.category !== undefined &&

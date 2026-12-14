@@ -160,6 +160,11 @@ export const media: CollectionConfig = {
         Boolean(value?.trim()) || "Add a description for screen readers.",
     },
     { name: "caption", type: "textarea", maxLength: 500 },
+    {
+      name: "altSuggestion",
+      type: "ui",
+      admin: { components: { Field: "/admin/AltSuggestion#AltSuggestion" } },
+    },
     { name: "credit", label: "Photo credit", type: "text", maxLength: 150 },
     {
       name: "usage",
