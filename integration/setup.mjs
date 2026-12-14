@@ -112,7 +112,20 @@ for (const font of ["inter", "cormorant-garamond"]) {
   copyFileSync(join(pkg, "files", font + "-latin-wght-normal.woff2"), join(fonts, font + ".woff2"))
   copyFileSync(join(pkg, "LICENSE"), join(fonts, font + "-LICENSE.txt"))
 }
-writeFileSync(join(review, ".env.local"), "STOREFRONT_READ_TOKEN=" + token + "\n", { mode: 0o600 })
+// Discover only the public photo origin, never the storefront's environment or API keys.
+const res = await fetch("https://www.adematowatches.com/api/shop?first=1", {
+  redirect: "error",
+  signal: AbortSignal.timeout(15000),
+})
+if (!res.ok) throw Error("Cannot resolve the public inventory feed")
+const inventory = new URL((await res.json()).watches[0].primaryImage).origin
+if (!/^https:\/\/(pub-[a-f0-9]{32}\.r2\.dev|images\.adematowatches\.com)$/.test(inventory))
+  throw Error("Review the changed public inventory origin")
+writeFileSync(
+  join(review, ".env.local"),
+  "STOREFRONT_READ_TOKEN=" + token + "\nR2_PUBLIC_BASE=" + inventory + "\n",
+  { mode: 0o600 }
+)
 if (process.platform === "win32") {
   writeFileSync(
     join(dest, "Start-Journal.cmd"),

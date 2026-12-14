@@ -2,8 +2,8 @@ import { copyFileSync, mkdirSync, readFileSync, writeFileSync } from "node:fs"
 import { dirname, join } from "node:path"
 import { slots } from "../src/placementCatalog.ts"
 
-// Copy only presentation components into the review app. Keep inventory
-// services, lead submission handlers, tracking and embeds outside its build.
+// The reviewed snapshot supplies the actual storefront components. Only the
+// approved routes below enter the reader. No worker, webhook or admin routes.
 export function prepareTemplates(snapshot, review) {
   const read = (file) =>
     readFileSync(join(snapshot, "src", file + ".tsx"), "utf8").replaceAll("\r\n", "\n")
@@ -35,6 +35,20 @@ export function prepareTemplates(snapshot, review) {
   }
   const shell = "components/editorial/page-shell"
   save(shell, read(shell))
+  // Cloudflare's /cdn-cgi/image transform does not exist on localhost.
+  const product = read("components/product/product-info")
+  const share = "watchShareImageUrl(watch.primaryImage, window.location.origin)"
+  if (!product.includes(share)) throw Error("Review the product photo share handler")
+  mkdirSync(join(review, "components/product"), { recursive: true })
+  writeFileSync(
+    join(review, "components/product/product-info.tsx"),
+    product
+      .replace(
+        share,
+        'watch.primaryImage ? "/api/watches/" + encodeURIComponent(watch.id) + "/photo" : null'
+      )
+      .replace("watchShareImageUrl, ", "")
+  )
   const panels = [
     "hero-carousel",
     "collectors-circle-hero",
@@ -59,57 +73,123 @@ export function prepareTemplates(snapshot, review) {
     home = home.replace('from "@/' + file + '"', 'from "@review/' + file + '"')
   }
 
-  // Match the reviewed storefront revision explicitly to avoid silently
-  // reconnecting a live service if a template changes.
-  function section(source, start, end) {
-    const first = source.indexOf(start)
-    const last = source.indexOf(end, first + start.length)
-    if (first < 0 || last < 0) throw Error("Review the storefront template around " + start)
-    return source.slice(first, last)
-  }
-  save(
-    "app/page",
-    'import { Metadata } from "next"\n' +
-      section(home, "import { HeroCarousel }", "// Loading placeholder").replace(
-        /import .*NewArrivalsServer.*\n/,
-        ""
-      ) +
-      section(home, "export const metadata", "      <Suspense") +
-      home.slice(home.indexOf("      <EditorialFeature />"))
-  )
-  const banners = [
-    ["shop", "SHOP_INVENTORY_HERO_BLUR", "{/* Top bar:", "View live inventory"],
-    [
-      "archive",
-      "ARCHIVE_HERO_BLUR",
-      '<div className="mx-auto max-w-7xl px-4">',
-      "Browse the sold archive",
-    ],
-    ["contact", "CONTACT_HERO_BLUR", '<section className="pt-12 pb-14', "Open the contact form"],
-  ]
-  for (const [route, blur, end, label] of banners) {
+  save("app/page", home)
+  for (const route of ["shop", "archive", "contact"]) {
     const file = "app/" + route + "/page"
-    const body = section(read(file), "<main className=", end)
-    save(
-      file,
-      [
-        'import Image from "next/image"',
-        "import { " + blur + ' } from "@/lib/hero-blur"',
-        'import { site } from "../catalog"',
-        'export const metadata = {title:"' +
-          route[0].toUpperCase() +
-          route.slice(1) +
-          ' | Ademato"}',
-        "export default function Banner(){ return (",
-        body,
-        '<div className="mx-auto max-w-xl px-6 py-12 text-center">',
-        '<a href={site+"/' +
-          route +
-          '"} className="inline-flex rounded-xl bg-primary px-6 py-3 text-sm font-medium text-primary-foreground">' +
-          label +
-          " ↗</a>",
-        "</div></main>)}",
-      ].join("\n")
-    )
+    let source = read(file)
+    if (route === "contact") {
+      const map = source.indexOf("function ShowroomMap()")
+      if (map < 0) throw Error("Review the contact map integration")
+      source =
+        source.slice(0, map) +
+        'function ShowroomMap(){return <p className="bg-secondary p-6 text-center text-sm">External map disabled in local review.</p>}'
+    }
+    save(file, source)
   }
+  for (const route of [
+    "concierge",
+    "faq",
+    "invoice",
+    "invoice/thank-you",
+    "privacy",
+    "request-price",
+    "request-similar",
+    "returns",
+    "sell",
+    "shipping",
+    "terms",
+    "trade",
+    "trade/for-watch",
+    "watch/[id]",
+    "watches/[slug]",
+    "portal",
+    "wholesale/signup",
+  ]) {
+    const file = "app/" + route + "/page"
+    mkdirSync(dirname(join(review, file)), { recursive: true })
+    if (route === "watches/[slug]") {
+      writeFileSync(
+        join(review, file + ".tsx"),
+        read(file).replace(
+          "@/components/product/product-info",
+          "@review/components/product/product-info"
+        )
+      )
+    } else copyFileSync(join(snapshot, "src", file + ".tsx"), join(review, file + ".tsx"))
+  }
+  for (const file of ["image placeholder.jpg", "placeholder.jpg", "placeholder.svg"])
+    copyFileSync(join(snapshot, "public", file), join(review, "public", file))
+
+  for (const route of [
+    "shop",
+    "archive",
+    "search",
+    "watches/[id]",
+    "products/interest",
+    "orders/b2b",
+    "subscribe",
+    "leads/appointment",
+    "leads/concierge",
+    "leads/invoice",
+    "leads/sell",
+    "leads/sell/photos",
+    "leads/trade",
+    "leads/[type]",
+    "uploads/cloudinary",
+    "uploads/cloudinary-delete",
+  ]) {
+    const file = "app/api/" + route + "/route.ts"
+    mkdirSync(dirname(join(review, file)), { recursive: true })
+    copyFileSync(join(snapshot, "src", file), join(review, file))
+  }
+
+  // Reuse the source's filters and ranking without importing its Airtable fallback.
+  const provider = readFileSync(join(snapshot, "src/lib/inventory/provider.ts"), "utf8").replaceAll(
+    "\r\n",
+    "\n"
+  )
+  function extract(start, end) {
+    const first = provider.indexOf(start)
+    const last = provider.indexOf(end, first + start.length)
+    if (first < 0 || last < 0) throw Error("Check storefront inventory provider around " + start)
+    return provider.slice(first, last)
+  }
+  mkdirSync(join(review, "runtime"), { recursive: true })
+  // The full public index exceeds the Next.js per-entry cache limit. Keep the
+  // upstream mappings, status rules and detail reads, caching each shard instead.
+  const r2 = readFileSync(join(snapshot, "src/lib/inventory/r2-direct.ts"), "utf8").replaceAll(
+    "\r\n",
+    "\n"
+  )
+  const begin = r2.indexOf("const cachedFetchAll = unstable_cache(")
+  const end = r2.indexOf("const cachedFetchBySlug =", begin)
+  if (begin < 0 || end < 0) throw Error("Review inventory cache boundaries")
+  writeFileSync(
+    join(review, "runtime/r2.ts"),
+    r2.slice(0, begin) +
+      `
+const fetchShard = unstable_cache(
+  async (key: string) => fetchJson<WatchIndexEntry[]>("/inventory/_all/" + key + ".json"),
+  ["review-shard", R2_BASE],
+  { revalidate: 60, tags: ["r2:inventory"] }
+)
+async function cachedFetchAll() {
+  const shards = await Promise.all(INDEX_SHARDS.map(key => fetchShard(key)))
+  if (shards.every(items => items === null))
+    return fetchJson<WatchIndexEntry[]>("/inventory/_all.json")
+  return shards.flatMap(items => items ?? [])
+}
+` +
+      r2.slice(end)
+  )
+  writeFileSync(
+    join(review, "runtime/ranking.ts"),
+    [
+      'import type { WatchListItem } from "@/lib/domain/watch"',
+      'import { arrivalTime } from "@/lib/inventory/shop-list-utils"',
+      'import { searchScore } from "@/lib/inventory/search-match"',
+      "export " + extract("function applyListFilters(", "\n/**"),
+      extract("export function rankSearchResults(", "\n/**"),
+    ].join("\n")
+  )
 }

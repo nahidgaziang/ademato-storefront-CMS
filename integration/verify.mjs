@@ -28,7 +28,7 @@ async function page(path, expected = 200) {
   assert.match(r.headers.get("x-robots-tag") || "", /noindex/)
   assert.doesNotMatch(
     html,
-    /temporarily unavailable|googletagmanager\.com|connect\.facebook\.net|\/api\/subscribe/
+    /temporarily unavailable|googletagmanager\.com|connect\.facebook\.net/
   )
   return html
 }

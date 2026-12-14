@@ -10,19 +10,7 @@ export const position = (image: ImageData) => ({
   objectPosition: image.focalX + "% " + image.focalY + "%",
 })
 
-// Inventory filters, product links and non-review routes stay on the public site.
-export const reviewPaths = new Set([
-  "/",
-  "/about",
-  "/wholesale",
-  "/contact",
-  "/shop",
-  "/archive",
-  "/authenticity",
-  "/press",
-  "/careers",
-])
 export function destination(href: string) {
-  if (href.startsWith("#") || /^\/journal(?:[/?#]|$)/.test(href)) return href
-  return href.startsWith("/") ? site + href : href
+  if (href === site) return "/"
+  return href.startsWith(site + "/") ? href.slice(site.length) : href
 }
