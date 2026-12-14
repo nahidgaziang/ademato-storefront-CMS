@@ -3,6 +3,8 @@ import path from "node:path"
 export default {
   outputFileTracingRoot: path.resolve(import.meta.dirname, ".."),
   poweredByHeader: false,
+  // Keep the publication check on every image read, including withdrawals.
+  images: { unoptimized: true },
   async headers() {
     return [
       {

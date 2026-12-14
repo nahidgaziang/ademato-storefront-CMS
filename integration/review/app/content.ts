@@ -1,4 +1,6 @@
 import "server-only"
+import { cache } from "react"
+import type { Category, Topic, MenuCard } from "./catalog"
 import { notFound, permanentRedirect } from "next/navigation"
 
 export async function read(path: string) {
@@ -21,12 +23,14 @@ export async function data<T>(path: string): Promise<T | null> {
     const url = response.headers.get("location")
     if (url && /^\/journal(\/[a-z0-9-]+)?$/.test(url)) permanentRedirect(url)
   }
-  return response?.ok ? response.json() : null
+  return response?.ok ? response.json().catch(() => null) : null
 }
 
 export type ImageData = {
   src: string
   alt: string
+  width?: number
+  height?: number
   caption?: string
   credit?: string
   focalX: number
@@ -36,8 +40,10 @@ export type Card = {
   title: string
   slug: string
   excerpt: string
-  author: string
-  category: { name: string }
+  author: string | null
+  category: Topic | null
+  subcategory: Topic | null
+  modifiedAt: string
   cover: ImageData | null
   readingMinutes: number
   publishedAt: string
@@ -56,7 +62,65 @@ export type Block = {
   image?: ImageData
   children?: Block[]
 }
-export type Story = Card & { content: Block[]; gallery: ImageData[]; related: Card[] }
+export type Story = Card & {
+  content: Block[]
+  gallery: ImageData[]
+  related: Card[]
+  seo: {
+    title: string
+    description: string
+    url: string
+    canonical: string
+    socialTitle: string
+    socialDescription: string
+    noIndex: boolean
+    socialImage: ImageData | null
+  }
+}
+export type Listing = { items: Card[]; total: number; totalPages: number; lead?: Card | null }
+// Keep the storefront shelf order and append any new CMS topics.
+export const directory = cache(async () => {
+  const topics = await data<{ items: Category[] }>("categories")
+  const order = [
+    "know-your-rolex",
+    "inside-the-watch",
+    "the-market",
+    "reference-guides",
+    "model-guides",
+    "the-details",
+    "the-rolex-story",
+    "creating-icons",
+    "understanding-movements",
+    "market-updates",
+    "trends-and-analysis",
+    "understanding-watch-collecting",
+  ]
+  const rank = (t: Topic) => (order.includes(t.slug) ? order.indexOf(t.slug) : order.length)
+  const compare = (a: Topic, b: Topic) => rank(a) - rank(b)
+  topics?.items.sort(compare)
+  for (const category of topics?.items ?? []) category.subcategories.sort(compare)
+  return topics
+})
+export const menu = cache(() => data<{ menu: MenuCard | null }>("featured"))
+export const detail = cache((slug: string) => {
+  if (!/^[a-z0-9-]{1,120}$/.test(slug)) notFound()
+  return data<Story>("journal/" + slug)
+})
+export function pageNumber(value?: string | string[]) {
+  if (value === undefined) return 1
+  if (typeof value !== "string" || !/^[1-9]\d{0,5}$/.test(value) || Number(value) > 100000)
+    notFound()
+  return Number(value)
+}
+export async function listing(page: number, category?: Category, sub?: Topic) {
+  const query = new URLSearchParams({ page: String(page), limit: "20" })
+  if (category) query.set("category", category.slug)
+  else query.set("curated", "1")
+  if (sub) query.set("subcategory", sub.slug)
+  const result = await data<Listing>("journal?" + query)
+  if (result && page > 1 && page > result.totalPages) notFound()
+  return result
+}
 export function date(value: string) {
   return new Date(value).toLocaleDateString("en-US", {
     year: "numeric",

@@ -36,183 +36,41 @@ article a.journal-action {
 article a.journal-action:hover {
   background: #24523e;
 }
-.related {
-  border-top: 1px solid var(--border);
-  padding-top: 2rem;
-  margin-top: 3rem;
-}
-.related a {
-  display: block;
-  font:
-    500 1.7rem/1.2 Cormorant,
-    serif;
-  margin: 1.2rem 0;
-  color: var(--primary);
-}
-.related a:hover {
-  text-decoration: underline;
-}
 @font-face {
   font-family: Inter;
   src: url(/fonts/inter.woff2);
   font-display: swap;
+  font-weight: 100 900;
 }
 @font-face {
   font-family: Cormorant;
   src: url(/fonts/cormorant-garamond.woff2);
   font-display: swap;
+  font-weight: 100 900;
 }
+
 :root {
-  --font-inter: Inter;
   --font-cormorant: Cormorant;
+  --font-inter: Inter;
 }
-body {
-  font:
-    400 15px/1.65 Inter,
-    sans-serif;
+#main-content,
+header {
   overflow-wrap: anywhere;
 }
-.review-nav {
-  background: var(--primary);
-  color: var(--primary-foreground);
-  padding: 1.25rem 6%;
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-}
-.review-nav a {
-  font:
-    500 24px Cormorant,
-    serif;
-  letter-spacing: 0.16em;
-}
-.review-nav span,
-.eyebrow,
-.story span,
-.back {
-  font:
-    500 11px/1.5 Inter,
-    sans-serif;
-  letter-spacing: 0.2em;
-  text-transform: uppercase;
-}
-main {
-  max-width: 1180px;
-  margin: auto;
-  padding: 0 5% 5rem;
-}
-.mast {
-  text-align: center;
-  margin: auto;
-  padding: clamp(3rem, 6vw, 6rem) 0;
-}
-.mast p:not(.eyebrow) {
-  color: var(--muted-foreground);
-  max-width: 40rem;
-  margin: 1rem auto;
-}
-.eyebrow {
-  color: #795e32;
-}
-h1,
-h2,
-h3,
-h4,
-h5,
-h6 {
-  font:
-    400 clamp(2rem, 4vw, 3.5rem)/1.08 Cormorant,
-    serif;
-  letter-spacing: -0.025em;
-  margin: 1rem 0;
-}
-h1 {
-  font-size: clamp(2.75rem, 6vw, 5rem);
-}
-.mast:first-child h1 {
-  font-size: clamp(4.5rem, 10vw, 8rem);
-  font-weight: 300;
-}
-.story {
-  display: flex;
-  gap: 5%;
-  align-items: center;
-  border-block-start: 1px solid var(--border);
-  padding: 3rem 0;
-}
-.story img {
-  width: 47%;
-  aspect-ratio: 4/3;
-  object-fit: cover;
-}
-.story div {
-  max-width: 46rem;
-  margin: auto;
-}
-.story:hover h2,
-article a,
-.pages a {
+article a:not(.journal-action) {
   text-decoration: underline;
-  text-underline-offset: 4px;
+  text-underline-offset: 3px;
 }
-small {
-  display: block;
-  margin: 1.2rem 0;
-  color: var(--muted-foreground);
+article :is(ul, ol) :is(ul, ol) {
+  margin-top: 0.5rem;
 }
-article {
-  max-width: 700px;
-  margin: 3rem auto;
-  font:
-    500 22px/1.55 Cormorant,
-    serif;
+article blockquote p {
+  margin: 0;
 }
-article p,
-article li {
-  margin-bottom: 1em;
+footer fieldset,
+footer .grid > * {
+  min-inline-size: 0;
 }
-article ul,
-article ol {
-  padding-left: 1.5em;
-  list-style: disc;
-}
-article ol {
-  list-style: decimal;
-}
-article h2,
-article h3 {
-  margin-top: 1.5em;
-}
-article blockquote {
-  border-left: 2px solid var(--primary);
-  padding-left: 1.5rem;
-  font-style: italic;
-}
-figure img {
-  width: 100%;
-}
-figcaption {
-  font: 12px Inter;
-  text-align: center;
-  margin-top: 1rem;
-}
-.back {
-  display: inline-block;
-  margin-top: 2rem;
-}
-.pages {
-  display: flex;
-  justify-content: space-between;
-}
-@media (max-width: 700px) {
-  .story {
-    display: block;
-  }
-  .story img {
-    width: 100%;
-    margin-bottom: 1.5rem;
-  }
-  .review-nav a {
-    font-size: 19px;
-  }
+article blockquote > p {
+  font: inherit;
 }

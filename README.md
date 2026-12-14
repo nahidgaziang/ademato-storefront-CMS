@@ -14,12 +14,17 @@ Use Node.js 24.24.0, npm and a dedicated PostgreSQL database. PostgreSQL 17 is t
 
 ## Isolated storefront review
 
-The local Journal reader demonstrates server-side delivery from the running CMS. It uses the storefront's locked dependencies and global styles, with a separate review layout and the CMS's local font packages. It runs only the Journal index, article reader and an image proxy. It does not start the original storefront, inventory sync, analytics or lead forms.
+The isolated app uses the storefront’s Journal layout, shared styles, navigation, footer, category listings, story cards and breadcrumbs. The server fetches published articles, topics and editorial selections from the CMS. The local build uses the storefront’s dependency lock and local copies of Inter and Cormorant Garamond.
 
 1. Set `STOREFRONT_READ_TOKEN` in the CMS's private `.env` to a fresh 32-byte random lowercase hex value. Generate it separately from `PAYLOAD_SECRET`. Restart the CMS after adding or rotating this key. Missing or malformed keys disable the delivery API.
 2. From this CMS directory, run `node --env-file=.env integration/setup.mjs <storefront-path> <new-sibling-directory>`. Use a trusted, clean storefront checkout. The script copies tracked application files and assets without Git history, deployments or environment files. Windows skips the unused image with two vertical bars in its filename. The destination records the source revision. Running setup again against that revision refreshes the review files and server credential. Use a new directory for a different revision.
 3. In the destination directory run `npm ci --legacy-peer-deps`, then `node node_modules/next/dist/bin/next build review --webpack`. Start the reader with `node node_modules/next/dist/bin/next start review -H 127.0.0.1 -p 3100`. Keep the generated environment files private.
 4. Open [the local Journal](http://127.0.0.1:3100/journal). Publish an article in the CMS and refresh the reader. A new draft must leave the published page unchanged. Archive it to withdraw the page. The reader fetches each request without persistent caching and shows an unavailable message if the CMS cannot be reached.
+5. With the imported Journal and both local servers running, return to the CMS directory and run `node --env-file=.env integration/verify.mjs`. This read-only check compares the published API with article and topic pages, metadata, image responses, the Journal sitemap and redirects.
+
+The setup command refreshes the generated `review/` directory. It applies `integration/storefront.patch` to copies of the header, footer and listing components from the snapshot. A failing patch means those templates need review against that source revision. Make changes in the CMS integration files so they survive a refresh.
+
+The Journal stays local, including its category pages, article links and image requests. Other storefront links and intentional search submissions open the public site. There is no inventory sync, autocomplete, analytics or newsletter submission in the review app. The review pages always request no indexing. The [local sitemap](http://127.0.0.1:3100/sitemap.xml) contains only Journal URLs and uses public canonical addresses. Social image URLs use the loopback reader. Set `REVIEW_ORIGIN` to its loopback HTTP origin if testing on a different port.
 
 ### Published content API
 
@@ -35,7 +40,7 @@ Send server-side GET requests under `/api/storefront/` with `Authorization: Bear
 | `placements` | Published image selections and optional mobile overrides. |
 | `sitemap` | Self-canonical, indexable articles and their topic addresses with modification dates. |
 
-Image references use `/editorial-media/{journal-or-placements}/{slug-or-slot}/{key}`. The review server forwards the final three segments to the authenticated API. Each read verifies that the published record still uses that file. Treat the URLs as temporary review paths. Public asset delivery, the complete storefront templates, sitemap wiring and production cache invalidation remain separate integration steps.
+Image references use `/editorial-media/{journal-or-placements}/{slug-or-slot}/{key}`. The review server forwards the final three segments to the authenticated API. Each read verifies that the published record still uses that file. Treat the URLs as temporary review paths. Public asset delivery, merging Journal URLs into the full storefront sitemap and production cache invalidation remain separate deployment steps.
 
 ## Staff workflow
 
@@ -59,7 +64,7 @@ The dashboard shows **Published · unpublished changes** while an older version 
 
 ## Editorial selections and article blocks
 
-Editors and administrators can open **Journal → Featured articles** to choose the Journal lead and editorial menu article independently. Saving updates the isolated reader immediately. An empty slot or a withdrawn pick uses the newest published story. The reader shows the menu pick below the article grid for review.
+Editors and administrators can open **Journal → Featured articles** to choose the Journal lead and editorial menu article independently. Saving updates the isolated reader immediately. An empty slot or a withdrawn pick uses the newest published story. The selected story appears in the desktop Editorial menu and mobile Editorial accordion.
 
 In an article, editors and administrators can select up to two other published stories under **Related articles**. Publish the revision to apply the new order. An empty list uses the two newest other stories. Withdrawn selections are omitted from delivery. Replace or clear them before republishing.
 

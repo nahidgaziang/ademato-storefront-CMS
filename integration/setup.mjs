@@ -56,6 +56,31 @@ if (!existsSync(join(dest, ".gitignore"))) {
   writeFileSync(join(dest, ".gitignore"), ".env*\n.next/\nnode_modules/\n*.tsbuildinfo\n")
 }
 const review = join(dest, "review")
+// Always start from the snapshot's unmodified templates. A mismatched
+// storefront revision must fail here, before any server credentials are copied.
+const templates = ["header", "footer", "journal/post-card", "journal/category-listing"]
+for (const name of templates) {
+  const file = "components/" + name + ".tsx"
+  const src = readFileSync(join(dest, "src", file), "utf8").replaceAll("\r\n", "\n")
+  mkdirSync(dirname(join(review, file)), { recursive: true })
+  writeFileSync(join(review, file), src)
+}
+execFileSync("git", ["-c", "core.autocrlf=false", "apply", "-"], {
+  cwd: review,
+  input: readFileSync(join(import.meta.dirname, "storefront.patch"), "utf8").replaceAll(
+    "\r\n",
+    "\n"
+  ),
+})
+copyFileSync(
+  join(dest, "src/components/journal/breadcrumb.tsx"),
+  join(review, "components/journal/breadcrumb.tsx")
+)
+const optimized = join(review, "public", "optimized")
+mkdirSync(optimized, { recursive: true })
+for (const logo of ["logo-light.avif", "logo-dark.avif"]) {
+  copyFileSync(join(dest, "public", "optimized", logo), join(optimized, logo))
+}
 cpSync(join(import.meta.dirname, "review"), review, { recursive: true })
 copyFileSync(join(dest, "postcss.config.mjs"), join(review, "postcss.config.mjs"))
 const fonts = join(review, "public", "fonts")
@@ -73,7 +98,9 @@ if (process.platform === "win32") {
       "@echo off",
       'cd /d "%~dp0"',
       'set "NEXT_TELEMETRY_DISABLED=1"',
-      '"' + process.execPath + '" node_modules/next/dist/bin/next start review -H 127.0.0.1 -p 3100',
+      '"' +
+        process.execPath +
+        '" node_modules/next/dist/bin/next start review -H 127.0.0.1 -p 3100',
       "",
     ].join("\r\n")
   )

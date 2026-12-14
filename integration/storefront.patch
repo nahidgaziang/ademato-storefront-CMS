@@ -1,0 +1,380 @@
+diff --git a/components/header.tsx b/components/header.tsx
+index 3de1128..43e0f45 100644
+--- a/components/header.tsx
++++ b/components/header.tsx
+@@ -1,9 +1,8 @@
+ "use client"
+
+ import { useEffect, useRef, useState } from "react"
+-import { EDITORIAL_FEATURED } from "@/lib/journal/featured"
+ import { ROLEX_BRAND, ROLEX_MODELS, YEAR_FACETS, buildShopHref } from "@/lib/shop/taxonomy"
+-import Link from "next/link"
++import Link from "../app/link"
+ import Image from "next/image"
+ import { Search, Menu, X, ChevronDown, ChevronRight, UserRound } from "lucide-react"
+ import { usePathname } from "next/navigation"
+@@ -15,10 +14,10 @@ import {
+   AccordionItem,
+   AccordionTrigger,
+ } from "@/components/ui/accordion"
+-import { SearchOverlay } from "@/components/search-overlay"
++import { SearchOverlay } from "../app/search"
+ import { cn } from "@/lib/utils"
+ import { PORTAL_HREF, PORTAL_LABEL } from "@/lib/links"
+-import { journalCategories, categoryHref, subcategoryHref } from "@/lib/journal/categories"
++import { type Category, type MenuCard, categoryHref, subcategoryHref, position } from "../app/catalog"
+
+ type MegaMenuLink = {
+   label: string
+@@ -48,26 +47,6 @@ const BUY_ROLEX_COLUMN_4: MegaMenuLink[] = [
+   { label: "Browse Sold Watches", href: "/archive" },
+ ]
+
+-/**
+- * Editorial mega-menu structure, derived from the Journal's category tree.
+- *
+- * Column headings link to the category listing (/journal/<category>) and each
+- * item to its subcategory listing (/journal/<category>/<sub>), where every
+- * article filed under it is collected — items used to deep-link a single
+- * article, which stopped scaling the moment a subcategory had two.
+- */
+-const EDITORIAL_COLUMNS = journalCategories.map((category) => ({
+-  heading: category.name,
+-  href: categoryHref(category),
+-  links: category.subcategories.map((sub) => ({
+-    label: sub.name,
+-    href: subcategoryHref(category, sub),
+-  })),
+-}))
+-
+-// Featured slot — must match a live post in lib/journal/posts.ts. Duplicated
+-// rather than imported so the header does not pull every article's body copy
+-// into the client bundle.
+ // Mobile navigation structure
+ const mobileNavItems = [
+   { name: "Live Rolex Inventory", href: "/shop" },
+@@ -78,7 +57,15 @@ const mobileNavItems = [
+   { name: "About", href: "/about" },
+ ]
+
+-export function Header() {
++export function Header({ categories, featured }: { categories: Category[]; featured: MenuCard | null }) {
++  const EDITORIAL_COLUMNS = categories.map((category) => ({
++    heading: category.name,
++    href: categoryHref(category),
++    links: category.subcategories.map((sub) => ({
++      label: sub.name,
++      href: subcategoryHref(category, sub),
++    })),
++  }))
+   const [isSearchOpen, setIsSearchOpen] = useState(false)
+   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false)
+   const [openMega, setOpenMega] = useState<"buy" | "editorial" | null>(null)
+@@ -173,6 +160,8 @@ export function Header() {
+               <Link
+                 href="/journal"
+                 className={triggerClass(openMega === "editorial")}
++                aria-expanded={openMega === "editorial"}
++                onFocus={() => setOpenMega("editorial")}
+                 onMouseEnter={() => setOpenMega("editorial")}
+                 onClick={() => setOpenMega(null)}
+               >
+@@ -352,36 +341,37 @@ export function Header() {
+                           </div>
+                         ))}
+
+-                        <div className="hidden min-w-0 lg:block lg:border-l lg:border-[#E7E1D8] lg:pl-10">
++                        {featured && <div className="hidden min-w-0 lg:block lg:border-l lg:border-[#E7E1D8] lg:pl-10">
+                           <h3 className="text-foreground mb-6 text-xs font-bold tracking-wider uppercase">
+                             Featured
+                           </h3>
+                           <Link
+-                            href={`/journal/${EDITORIAL_FEATURED.slug}`}
++                            href={`/journal/${featured.slug}`}
+                             onClick={() => setOpenMega(null)}
+                             className="group block"
+                           >
+-                            <div className="relative mb-4 aspect-4/3 overflow-hidden">
++                            {featured.cover && <div className="relative mb-4 aspect-4/3 overflow-hidden">
+                               <Image
+-                                src={EDITORIAL_FEATURED.image}
+-                                alt={EDITORIAL_FEATURED.title}
++                                src={featured.cover.src}
++                                style={position(featured.cover)}
++                                alt={featured.cover.alt}
+                                 fill
+                                 sizes="280px"
+                                 className="object-cover transition-transform duration-500 group-hover:scale-105"
+                               />
+-                            </div>
++                            </div>}
+                             <h4 className="text-foreground group-hover:text-accent mb-2 text-lg leading-tight font-medium transition-colors">
+-                              {EDITORIAL_FEATURED.title}
++                              {featured.title}
+                             </h4>
+                             <p className="text-muted-foreground mb-4 text-sm leading-relaxed">
+-                              {EDITORIAL_FEATURED.excerpt}
++                              {featured.excerpt}
+                             </p>
+                             <span className="text-accent inline-flex items-center text-sm font-medium">
+                               Read more
+                               <ChevronRight className="ml-1 h-4 w-4" />
+                             </span>
+                           </Link>
+-                        </div>
++                        </div>}
+                       </div>
+                     )}
+                   </div>
+@@ -530,7 +520,12 @@ export function Header() {
+                               </div>
+                             ))}
+
+-                            {/* View All Link */}
++                            {featured && (
++                              <Link href={"/journal/" + featured.slug} onClick={() => setIsMobileMenuOpen(false)}
++                                className="block px-3 py-3 font-serif text-lg">
++                                Featured · {featured.title}
++                              </Link>
++                            )}
+                             <Link
+                               href="/journal"
+                               onClick={() => setIsMobileMenuOpen(false)}
+diff --git a/components/footer.tsx b/components/footer.tsx
+index e9780e0..67b8991 100644
+--- a/components/footer.tsx
++++ b/components/footer.tsx
+@@ -1,11 +1,8 @@
+ "use client"
+
+-import { useState } from "react"
+-import Link from "next/link"
++import Link from "../app/link"
+ import Image from "next/image"
+ import { Instagram, Facebook, Shield, Truck, Lock } from "lucide-react"
+-import { trackConversion } from "@/lib/analytics/events"
+-import { openConsentPreferences } from "@/components/consent-banner"
+
+ // Trade-facing only. Consumer entry points (Shop All Watches, Trade-In,
+ // Concierge, Shipping, Returns, Warranty) were removed when the footer went
+@@ -49,43 +46,6 @@ const socialLinks = [
+ ]
+
+ function NewsletterForm() {
+-  const [email, setEmail] = useState("")
+-  const [isSubmitting, setIsSubmitting] = useState(false)
+-  const [success, setSuccess] = useState(false)
+-  const [error, setError] = useState("")
+-
+-  const handleSubmit = async (e: React.FormEvent) => {
+-    e.preventDefault()
+-    setIsSubmitting(true)
+-    setError("")
+-
+-    try {
+-      const response = await fetch("/api/subscribe", {
+-        method: "POST",
+-        headers: { "Content-Type": "application/json" },
+-        body: JSON.stringify({ email: email.trim() }),
+-      })
+-
+-      const data = await response.json()
+-
+-      if (!response.ok) {
+-        throw new Error(data.error || "Failed to subscribe")
+-      }
+-
+-      setSuccess(true)
+-      if (!data?.alreadySubscribed) {
+-        trackConversion("newsletter_signup")
+-      }
+-      setEmail("")
+-      setTimeout(() => setSuccess(false), 5000)
+-    } catch (err) {
+-      console.error("[Newsletter] Error:", err)
+-      setError("Failed to subscribe. Please try again.")
+-    } finally {
+-      setIsSubmitting(false)
+-    }
+-  }
+-
+   return (
+     <div>
+       <h2 className="mb-3 font-serif text-[24px] leading-tight font-light lg:text-[28px]">
+@@ -95,48 +55,27 @@ function NewsletterForm() {
+         Insider drops, pricing notes, and market insights delivered to your inbox.
+       </p>
+
+-      {success ? (
+-        <div
+-          role="status"
+-          aria-live="polite"
+-          className="max-w-md rounded-lg border border-green-500/30 bg-green-500/10 px-4 py-3 font-sans text-[13px] text-green-300"
+-        >
+-          ✓ Subscribed! Check your email.
+-        </div>
+-      ) : (
+-        <form onSubmit={handleSubmit} className="max-w-md">
++      <fieldset disabled className="max-w-md">
+           <div className="flex gap-3">
+             <input
+               type="email"
+-              value={email}
+-              onChange={(e) => setEmail(e.target.value)}
++
++
+               placeholder="Enter your email"
+               required
+-              disabled={isSubmitting}
+-              className="flex-1 rounded-lg border border-[#F7F4EF]/20 bg-[#F7F4EF]/10 px-4 py-3 font-sans text-[14px] text-[#F7F4EF] placeholder:text-[#F7F4EF]/45 focus:border-[#0B2A1E] focus:ring-2 focus:ring-[#0B2A1E]/50 focus:outline-none disabled:opacity-50"
++
++              className="min-w-0 flex-1 rounded-lg border border-[#F7F4EF]/20 bg-[#F7F4EF]/10 px-4 py-3 font-sans text-[14px] text-[#F7F4EF] placeholder:text-[#F7F4EF]/45 focus:border-[#0B2A1E] focus:ring-2 focus:ring-[#0B2A1E]/50 focus:outline-none disabled:opacity-50"
+             />
+             <button
+               type="submit"
+-              disabled={isSubmitting}
++
+               className="rounded-lg bg-[#F7F4EF] px-6 py-3 font-sans text-[13px] font-medium tracking-wider text-[#05110C] uppercase transition-colors hover:bg-[#F7F4EF]/90 disabled:opacity-50"
+             >
+-              {isSubmitting ? "..." : "Subscribe"}
++              Subscribe
+             </button>
+           </div>
+-          {error && (
+-            <p
+-              role="alert"
+-              aria-live="assertive"
+-              className="mt-2 font-sans text-[12px] text-red-400"
+-            >
+-              {error}
+-            </p>
+-          )}
+-          <p className="mt-3 font-sans text-[12px] text-[#F7F4EF]/50">
+-            No spam. Unsubscribe anytime.
+-          </p>
+-        </form>
+-      )}
++          <p className="mt-3 text-xs text-white/70">Subscriptions are disabled in local review.</p>
++      </fieldset>
+     </div>
+   )
+ }
+@@ -229,15 +168,6 @@ export function Footer() {
+               <p className="font-sans text-[11px] font-light text-[#F7F4EF]/40">
+                 © {new Date().getFullYear()} Ademato. All rights reserved.
+               </p>
+-              {/* Consent has to be as easy to withdraw as it was to give
+-                  (GDPR Art. 7(3)), so this stays reachable from every page. */}
+-              <button
+-                type="button"
+-                onClick={openConsentPreferences}
+-                className="mt-2 cursor-pointer font-sans text-[11px] font-light text-[#F7F4EF]/60 underline-offset-4 transition-colors hover:text-[#F7F4EF] hover:underline"
+-              >
+-                Cookie preferences
+-              </button>
+               {/* Kept at /60 rather than the copyright's /40 so it clears 4.5:1
+                   against the footer. */}
+               <p className="mt-2 font-sans text-[11px] leading-[1.6] font-light text-[#F7F4EF]/60">
+diff --git a/components/journal/post-card.tsx b/components/journal/post-card.tsx
+index afd1607..692652f 100644
+--- a/components/journal/post-card.tsx
++++ b/components/journal/post-card.tsx
+@@ -1,14 +1,7 @@
+-import Link from "next/link"
++import Link from "../../app/link"
+ import Image from "next/image"
+-import type { JournalPost } from "@/lib/journal/posts"
+-
+-function fmtDate(iso: string) {
+-  return new Date(iso).toLocaleDateString("en-US", {
+-    year: "numeric",
+-    month: "long",
+-    day: "numeric",
+-  })
+-}
++import { date as fmtDate, type Card as JournalPost } from "../../app/content"
++import { position } from "../../app/catalog"
+
+ /**
+  * The Journal's standard story card — same markup as the index grid, extracted
+@@ -29,18 +22,19 @@ export function JournalPostCard({
+ }) {
+   return (
+     <Link href={`/journal/${post.slug}`} className="group block">
+-      <div className="relative aspect-[3/2] overflow-hidden rounded-[4px] bg-[#ECE7DF]">
++      {post.cover && <div className="relative aspect-[3/2] overflow-hidden rounded-[4px] bg-[#ECE7DF]">
+         <Image
+-          src={post.image}
+-          alt={post.title}
++          src={post.cover.src}
++          alt={post.cover.alt}
++          style={position(post.cover)}
+           fill
+           sizes={imageSizes}
+           className="object-cover transition-transform duration-[1.2s] ease-out group-hover:scale-[1.04]"
+         />
+         <div className="pointer-events-none absolute inset-0 ring-1 ring-black/5 ring-inset" />
+-      </div>
++      </div>}
+       <p className="text-gold-readable mt-5 font-sans text-[11px] font-medium tracking-[0.22em] uppercase">
+-        {kicker ?? post.subcategory}
++        {kicker ?? post.subcategory?.name}
+       </p>
+       <h3 className="text-foreground mt-2 font-serif text-[24px] leading-[1.12] font-light tracking-[-0.005em] lg:text-[28px]">
+         <span className="from-gold-readable to-gold-readable bg-gradient-to-r bg-[length:0%_1px] bg-left-bottom bg-no-repeat pb-0.5 transition-[background-size] duration-400 group-hover:bg-[length:100%_1px]">
+@@ -53,7 +47,7 @@ export function JournalPostCard({
+       <div className="text-muted-foreground mt-4 flex items-center gap-3 font-sans text-[12px] tracking-wide">
+         <span>{fmtDate(post.publishedAt)}</span>
+         <span className="bg-border h-3 w-px" aria-hidden="true" />
+-        <span>{post.readingTime}</span>
++        <span>{post.readingMinutes} min read</span>
+       </div>
+     </Link>
+   )
+diff --git a/components/journal/category-listing.tsx b/components/journal/category-listing.tsx
+index c750346..13dc0b0 100644
+--- a/components/journal/category-listing.tsx
++++ b/components/journal/category-listing.tsx
+@@ -1,8 +1,7 @@
+-import Link from "next/link"
++import Link from "../../app/link"
+ import { ArrowRight } from "lucide-react"
+-import type { JournalCategoryDef, JournalSubcategory } from "@/lib/journal/categories"
+-import { journalCategories, categoryHref, subcategoryHref } from "@/lib/journal/categories"
+-import { postsInCategory, postsInSubcategory } from "@/lib/journal/posts"
++import { type Category as JournalCategoryDef, type Topic as JournalSubcategory, categoryHref, subcategoryHref } from "../../app/catalog"
++import type { Card } from "../../app/content"
+ import { JournalPostCard } from "./post-card"
+ import { JournalBreadcrumb } from "./breadcrumb"
+
+@@ -35,11 +34,11 @@ function Pill({
+  * /journal/<category> — every article in the category, grouped by
+  * subcategory. Group headings link on to the subcategory listing.
+  */
+-export function CategoryListing({ category }: { category: JournalCategoryDef }) {
++export function CategoryListing({ category, items }: { category: JournalCategoryDef; items: Card[] }) {
+   const groups = category.subcategories
+-    .map((sub) => ({ sub, posts: postsInSubcategory(category, sub) }))
++    .map((sub) => ({ sub, posts: items.filter(p => p.subcategory?.slug === sub.slug) }))
+     .filter((g) => g.posts.length > 0)
+-  const total = postsInCategory(category).length
++  const total = items.length
+
+   return (
+     <main className="bg-background min-h-screen pb-20">
+@@ -112,11 +111,14 @@ export function CategoryListing({ category }: { category: JournalCategoryDef })
+ export function SubcategoryListing({
+   category,
+   sub,
++  posts,
++  journalCategories,
+ }: {
++  posts: Card[]
++  journalCategories: JournalCategoryDef[]
+   category: JournalCategoryDef
+   sub: JournalSubcategory
+ }) {
+-  const posts = postsInSubcategory(category, sub)
+   const siblings = category.subcategories
+
+   return (

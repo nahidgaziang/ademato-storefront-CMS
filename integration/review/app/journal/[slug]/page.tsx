@@ -1,123 +1,195 @@
-import { createElement, Fragment, type ReactNode } from "react"
-import { notFound } from "next/navigation"
-import { data, date, type Block, type Story, type ImageData } from "../../content"
-
-export const dynamic = "force-dynamic"
-function photo(image: ImageData) {
-  return (
-    <figure>
-      <img src={image.src} alt={image.alt} />
-      <figcaption>{[image.caption, image.credit].filter(Boolean).join(" · ")}</figcaption>
-    </figure>
-  )
-}
-function render(node: Block): ReactNode {
-  const children = node.children?.map((child, i) => <Fragment key={i}>{render(child)}</Fragment>)
-  switch (node.type) {
-    case "image":
-      return node.image && photo(node.image)
-    case "text": {
-      let text: ReactNode = node.text
-      const tags = ["strong", "em", "s", "u", "code", "sub", "sup"]
-      tags.forEach((tag, i) => {
-        if ((node.format || 0) & (1 << i)) text = createElement(tag, null, text)
-      })
-      return text
-    }
-    case "paragraph":
-      return <p>{children}</p>
-    case "quote":
-      return <blockquote>{children}</blockquote>
-    case "linebreak":
-      return <br />
-    case "horizontalrule":
-      return <hr />
-    case "listitem":
-      return <li>{children}</li>
-    case "link":
-      return <a href={node.href}>{children}</a>
-    case "action":
-      return (
-        <p>
-          <a
-            className="journal-action"
-            href={new URL(node.href!, "https://www.adematowatches.com").href}
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            {node.label} ↗
-          </a>
-        </p>
-      )
-    case "table":
-      return (
-        <div className="journal-table">
-          <table>
-            <tbody>{children}</tbody>
-          </table>
-        </div>
-      )
-    case "tablerow":
-      return <tr>{children}</tr>
-    case "tablecell": {
-      const Cell = node.header ? "th" : "td"
-      return (
-        <Cell colSpan={node.colSpan} rowSpan={node.rowSpan}>
-          {children}
-        </Cell>
-      )
-    }
-    case "list":
-      return node.tag === "ol" ? <ol>{children}</ol> : <ul>{children}</ul>
-    case "heading":
-      return createElement(node.tag && /^h[2-6]$/.test(node.tag) ? node.tag : "h2", null, children)
-    default:
-      return children
-  }
+import type { Metadata } from "next"
+import Link from "../../link"
+import Image from "next/image"
+import { ArrowLeft } from "lucide-react"
+import { CategoryListing } from "../../../components/journal/category-listing"
+import { JOURNAL_HERO_BLUR } from "@/lib/hero-blur"
+import { categoryHref, subcategoryHref, position } from "../../catalog"
+import { date as fmtDate, directory, detail, listing, pageNumber } from "../../content"
+import { articleMetadata, sectionMetadata, StructuredData } from "../../seo"
+import { Pages, Unavailable } from "../../state"
+import { Body } from "../../body"
+type Props = {
+  params: Promise<{ slug: string }>
+  searchParams: Promise<{ page?: string | string[] }>
 }
 
-export default async function Reader({ params }: { params: Promise<{ slug: string }> }) {
+export async function generateMetadata({ params, searchParams }: Props): Promise<Metadata> {
   const { slug } = await params
-  if (!/^[a-z0-9-]{1,120}$/.test(slug)) notFound()
-  const story = await data<Story>("journal/" + slug)
+  const topics = await directory()
+  if (!topics) return {}
+  const section = topics.items.find((t) => t.slug === slug)
+  if (section) return sectionMetadata(section, pageNumber((await searchParams).page))
+  const post = await detail(slug)
+  return post ? articleMetadata(post) : {}
+}
+
+export default async function JournalPostPage({ params, searchParams }: Props) {
+  const { slug } = await params
+  const topics = await directory()
+  if (!topics) return <Unavailable />
+  const category = topics.items.find((t) => t.slug === slug)
+  if (category) {
+    const page = pageNumber((await searchParams).page)
+    const result = await listing(page, category)
+    if (!result) return <Unavailable />
+    return (
+      <>
+        <CategoryListing category={category} items={result.items} />
+        <Pages page={page} total={result.totalPages} />
+      </>
+    )
+  }
+  const post = await detail(slug)
+  if (!post) return <Unavailable />
+  const { related, category: cat, subcategory: sub } = post
   return (
-    <>
-      <a className="back" href="/journal">
-        ← Journal
-      </a>
-      {!story ? (
-        <p role="alert">The story is temporarily unavailable. Refresh to try again.</p>
-      ) : (
-        <>
-          <header className="mast">
-            <p className="eyebrow">{story.category?.name}</p>
-            <h1>{story.title}</h1>
-            <p>{story.excerpt}</p>
-            <small>
-              {story.author} · {date(story.publishedAt)} · {story.readingMinutes} min read
-            </small>
-          </header>
-          {story.cover && photo(story.cover)}
-          <article>
-            {story.content.map((block, i) => (
-              <Fragment key={i}>{render(block)}</Fragment>
-            ))}
-          </article>
-          {story.gallery.map((image, i) => (
-            <Fragment key={i}>{photo(image)}</Fragment>
-          ))}
-          {!!story.related?.length && (
-            <aside className="related">
-              <p className="eyebrow">Related articles</p>
-              {story.related.map((item) => (
-                <a key={item.slug} href={"/journal/" + item.slug}>
-                  {item.title} →
-                </a>
-              ))}
-            </aside>
-          )}
-        </>
+    <main className="bg-background min-h-screen pb-20">
+      <StructuredData post={post} />
+      {/* ─── Editorial header ─────────────────────────────────────── */}
+      <header className="mx-auto max-w-[760px] px-5 pt-10 pb-10 text-center lg:pt-16">
+        <Link
+          href="/journal"
+          className="text-muted-foreground hover:text-foreground mb-10 inline-flex items-center gap-2 font-sans text-[12px] font-medium tracking-[0.18em] uppercase transition-colors"
+        >
+          <ArrowLeft className="h-3.5 w-3.5" />
+          The Journal
+        </Link>
+
+        {cat && (
+          <p className="mb-5 font-sans text-[11px] font-medium tracking-[0.28em] uppercase">
+            <Link
+              href={categoryHref(cat)}
+              className="text-gold-readable hover:text-foreground transition-colors"
+            >
+              {cat.name}
+            </Link>
+            {sub && (
+              <>
+                <span aria-hidden="true" className="text-gold-readable/60">
+                  {" · "}
+                </span>
+                <Link
+                  href={subcategoryHref(cat, sub)}
+                  className="text-gold-readable hover:text-foreground transition-colors"
+                >
+                  {sub.name}
+                </Link>
+              </>
+            )}
+          </p>
+        )}
+        <h1 className="text-foreground font-serif text-[36px] leading-[1.05] font-light tracking-[-0.01em] md:text-[52px] lg:text-[60px]">
+          {post.title}
+        </h1>
+        <p className="text-muted-foreground mx-auto mt-6 max-w-xl font-serif text-[20px] leading-[1.5] font-light italic lg:text-[22px]">
+          {post.excerpt}
+        </p>
+
+        <div className="text-muted-foreground mt-8 flex items-center justify-center gap-3 font-sans text-[12px] tracking-wide">
+          <span>{post.author}</span>
+          <span className="bg-border h-3 w-px" aria-hidden="true" />
+          <span>{fmtDate(post.publishedAt)}</span>
+          <span className="bg-border h-3 w-px" aria-hidden="true" />
+          <span>{post.readingMinutes} min read</span>
+        </div>
+      </header>
+
+      {/* ─── Hero image (framed + caption) ────────────────────────── */}
+      {post.cover && (
+        <figure className="mx-auto mb-14 max-w-[1100px] px-5 lg:mb-20 lg:px-8">
+          <div className="relative aspect-[16/9] overflow-hidden rounded-[4px] bg-[#ECE7DF]">
+            <Image
+              src={post.cover.src}
+              alt={post.cover.alt}
+              style={position(post.cover)}
+              fill
+              priority
+              placeholder="blur"
+              blurDataURL={JOURNAL_HERO_BLUR}
+              sizes="(min-width: 1024px) 1060px, 95vw"
+              className="object-cover"
+            />
+            <div className="pointer-events-none absolute inset-0 ring-1 ring-black/5 ring-inset" />
+          </div>
+          <figcaption className="text-muted-foreground mt-3 text-center font-sans text-[12px] font-light tracking-wide">
+            {[post.cover.caption, post.cover.credit].filter(Boolean).join(" · ") ||
+              (cat ? cat.name + " — Ademato archive" : "Ademato archive")}
+          </figcaption>
+        </figure>
       )}
-    </>
+
+      <Body post={post} />
+      {/* ─── Continue reading ─────────────────────────────────────── */}
+      {related.length > 0 && (
+        <section className="mx-auto mt-20 max-w-[1100px] px-5 lg:px-8">
+          <div className="border-border/70 mb-10 border-b pb-4">
+            <h2 className="text-foreground font-serif text-[24px] font-light tracking-tight lg:text-[28px]">
+              Continue reading
+            </h2>
+          </div>
+          <div className="grid gap-x-12 gap-y-12 md:grid-cols-2">
+            {related.map((p) => (
+              <Link key={p.slug} href={`/journal/${p.slug}`} className="group block">
+                {p.cover && (
+                  <div className="relative aspect-[3/2] overflow-hidden rounded-[4px] bg-[#ECE7DF]">
+                    <Image
+                      src={p.cover.src}
+                      alt={p.cover.alt}
+                      style={position(p.cover)}
+                      fill
+                      sizes="(min-width: 768px) 520px, 95vw"
+                      className="object-cover transition-transform duration-[1.2s] ease-out group-hover:scale-[1.04]"
+                    />
+                    <div className="pointer-events-none absolute inset-0 ring-1 ring-black/5 ring-inset" />
+                  </div>
+                )}
+                <p className="text-gold-readable mt-5 font-sans text-[11px] font-medium tracking-[0.22em] uppercase">
+                  {p.category?.name}
+                </p>
+                <h3 className="text-foreground mt-2 font-serif text-[23px] leading-[1.12] font-light tracking-[-0.005em] lg:text-[26px]">
+                  <span className="from-gold-readable to-gold-readable bg-gradient-to-r bg-[length:0%_1px] bg-left-bottom bg-no-repeat pb-0.5 transition-[background-size] duration-400 group-hover:bg-[length:100%_1px]">
+                    {p.title}
+                  </span>
+                </h3>
+                <div className="text-muted-foreground mt-3 flex items-center gap-3 font-sans text-[12px] tracking-wide">
+                  <span>{fmtDate(p.publishedAt)}</span>
+                  <span className="bg-border h-3 w-px" aria-hidden="true" />
+                  <span>{p.readingMinutes} min read</span>
+                </div>
+              </Link>
+            ))}
+          </div>
+        </section>
+      )}
+
+      {/* ─── Footer band ──────────────────────────────────────────── */}
+      <section className="border-border/70 mx-auto mt-20 max-w-[1100px] border-t px-5 pt-10 lg:px-8">
+        <div className="flex flex-col items-center justify-between gap-6 text-center sm:flex-row sm:text-left">
+          <div>
+            <p className="text-gold-readable mb-2 font-sans text-[11px] font-medium tracking-[0.24em] uppercase">
+              Ademato
+            </p>
+            <p className="text-foreground font-serif text-[20px] font-light tracking-tight lg:text-[24px]">
+              Source, sell, or trade your timepiece.
+            </p>
+          </div>
+          <div className="flex shrink-0 flex-wrap items-center justify-center gap-4">
+            <Link
+              href="/concierge"
+              className="inline-flex h-11 items-center justify-center rounded-[12px] bg-[#0B2A1E] px-6 font-sans text-[13px] font-medium tracking-wide text-[#F7F4EF] transition-colors hover:bg-[#0a261b]"
+            >
+              Concierge
+            </Link>
+            <Link
+              href="/sell"
+              className="border-border text-foreground hover:bg-foreground/5 inline-flex h-11 items-center justify-center rounded-[12px] border px-6 font-sans text-[13px] font-medium tracking-wide transition-colors"
+            >
+              Sell or Trade
+            </Link>
+          </div>
+        </div>
+      </section>
+    </main>
   )
 }
