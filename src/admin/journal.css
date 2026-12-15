@@ -17,6 +17,25 @@
 .journal-brand span {
   margin-top: 0.5rem;
 }
+.step-nav .journal-monogram {
+  font-size: 1.35rem;
+  letter-spacing: 0;
+  line-height: 1;
+}
+/* Let long document names truncate before pushing Account off-screen. */
+.app-header__step-nav-wrapper,
+.app-header__step-nav {
+  min-width: 0;
+}
+.app-header__step-nav > :not(.step-nav__last) {
+  flex-shrink: 0;
+}
+.app-header__step-nav .step-nav__last {
+  min-width: 0;
+}
+.app-header__step-nav::after {
+  display: none;
+}
 .setup {
   width: min(90%, 32rem);
   margin: 15vh auto;
@@ -31,6 +50,7 @@
   margin: 4rem auto;
 }
 .journal header,
+.journal-actions,
 .journal-heading,
 .journal-create {
   display: flex;
@@ -42,6 +62,25 @@
 .journal header {
   padding-bottom: 2rem;
   border-bottom: 1px solid var(--theme-elevation-150);
+}
+.journal-actions {
+  gap: 0.4rem 1.25rem;
+}
+.journal-actions a:not(.journal-create),
+.journal-heading a {
+  font-weight: 500;
+  padding-block: 0.75rem;
+  text-underline-offset: 0.25em;
+  text-decoration-color: var(--theme-elevation-300);
+}
+.journal-actions a:hover,
+.journal-heading a:hover {
+  text-decoration-color: currentColor;
+}
+.journal a:focus-visible,
+.website-gallery a:focus-visible {
+  outline: 2px solid currentColor;
+  outline-offset: 3px;
 }
 .journal h1 {
   font:
@@ -110,27 +149,72 @@
   color: var(--theme-elevation-700);
   text-align: right;
 }
+.journal-status {
+  display: inline-flex;
+  gap: 0.55rem;
+  align-items: center;
+  justify-self: end;
+  text-align: start;
+}
+.journal-status::before {
+  content: "";
+  width: 0.5rem;
+  height: 0.5rem;
+  flex-shrink: 0;
+  border-radius: 50%;
+  background: var(--theme-elevation-500);
+}
+.journal li[data-live="true"] .journal-status::before {
+  background: #35846c;
+}
 @media (max-width: 640px) {
+  .journal {
+    width: calc(100% - 2 * var(--gutter-h));
+    margin-block: 2rem;
+  }
+  .journal-actions {
+    width: 100%;
+    gap: 0.6rem;
+  }
+  .journal .journal-create {
+    flex-basis: 100%;
+    justify-content: center;
+    min-height: 44px;
+  }
+  .journal-heading {
+    margin: 1.5rem 0 0;
+  }
   .journal li a {
-    grid-template-columns: 1fr auto;
+    grid-template-columns: minmax(0, 1fr) auto;
     gap: 0.5rem;
+    padding-inline: 0;
   }
   .journal li strong {
     grid-column: 1/-1;
   }
   .journal-status {
-    text-align: left;
+    justify-self: start;
+  }
+  .journal-status,
+  .journal time {
+    font-size: 1rem;
   }
 }
 .article-detail {
   display: grid;
   gap: 0.35rem;
   overflow-wrap: anywhere;
+  padding-block: 0.75rem;
+  border-block-start: 1px solid var(--theme-elevation-150);
 }
 .article-detail span,
 .article-hint {
   color: var(--theme-elevation-650);
-  font-size: 0.92rem;
+  font-size: 1rem;
+  line-height: 1.5;
+}
+.article-hint {
+  margin-block: 0.5rem;
 }
 .article-detail strong,
 .article-detail time {
@@ -184,6 +268,29 @@
 /* Keep the article identity visible while staff scroll to the remaining
    columns. Keep native sorting, selection and column customization. */
 @media (max-width: 768px) {
+  .app-header__actions-wrapper:has(> .app-header__actions:empty) {
+    margin-right: 0;
+  }
+  .app-header__controls-wrapper {
+    gap: 0.4rem;
+  }
+  .doc-controls.gutter {
+    top: 0;
+  }
+  .doc-controls__meta {
+    flex-wrap: wrap;
+    row-gap: 0.3rem;
+    width: 100%;
+  }
+  .doc-controls__meta::after {
+    display: none;
+  }
+  .article-workflow :is(a, button),
+  .website-compare button,
+  .seo-review button {
+    min-height: 44px;
+    align-items: center;
+  }
   .collection-list--posts .table {
     /* Put the gutter on the scrolling content so the title pins to the edge. */
     padding-left: 0;

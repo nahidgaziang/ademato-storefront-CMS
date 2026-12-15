@@ -10,9 +10,11 @@ export function ReviewNotice() {
     return () => window.removeEventListener("review:conversion", record)
   }, [])
   return (
-    <details className="fixed bottom-3 left-3 z-40 max-w-[calc(100vw-1.5rem)] rounded-md border bg-background px-3 py-2 text-xs text-foreground shadow-sm">
-      <summary className="cursor-pointer">Local review · Simulated submissions</summary>
-      <p className="mt-2 max-w-64">
+    <details className="bg-[#0b2a1e] px-4 text-center text-xs leading-relaxed text-[#f7f4ef] open:pb-3">
+      <summary className="mx-auto w-fit cursor-pointer py-2 font-medium focus-visible:outline">
+        Local review · Simulated submissions
+      </summary>
+      <p className="mx-auto max-w-lg">
         Live public inventory. Use test details only. Forms, orders, holds and uploads stay local.
         External links can leave this preview.
       </p>

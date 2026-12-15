@@ -290,7 +290,7 @@ export const posts: CollectionConfig = {
       name: "publicationDate",
       label: "Publication date override",
       type: "date",
-      access: { create: editorial, update: editorial },
+      access: { create: editorial, update: editorial, read: editorial },
       admin: {
         position: "sidebar",
         date: { pickerAppearance: "dayAndTime" },

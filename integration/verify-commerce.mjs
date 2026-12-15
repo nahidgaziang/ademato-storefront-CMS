@@ -48,6 +48,7 @@ const page = async (path) => {
     path
   )
   assert.match(html, /Simulated submissions/, path)
+  assert.doesNotMatch(html, /<title>Journal \| Ademato<\/title>/, path)
   return html
 }
 const shop = await get("shop?first=12")

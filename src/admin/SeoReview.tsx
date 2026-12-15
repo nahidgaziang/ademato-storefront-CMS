@@ -181,7 +181,10 @@ export function SeoReview() {
       <ul>
         {checks.map(([ok, label]) => (
           <li key={label} data-met={ok}>
-            <b>{ok ? "✓" : "○"}</b> {label}
+            <b role="img" aria-label={ok ? "Met" : "Needs review"}>
+              {ok ? "✓" : "○"}
+            </b>{" "}
+            {label}
           </li>
         ))}
       </ul>

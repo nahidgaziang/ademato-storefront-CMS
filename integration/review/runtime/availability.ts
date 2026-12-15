@@ -1,5 +1,15 @@
 import type { WatchStatus } from "@/lib/domain/watch"
 
+// A failed R2 request returns null. Retry once, then reject inside the cache
+// loader so a transient outage cannot become a cached empty inventory.
+export async function loadInventoryShard<T>(read: () => Promise<T[] | null>): Promise<T[]> {
+  for (let attempt = 0; attempt < 2; attempt++) {
+    const entries = await read()
+    if (Array.isArray(entries)) return entries
+  }
+  throw new Error("Inventory shard unavailable")
+}
+
 type RecordState = {
   id: string
   sku: string

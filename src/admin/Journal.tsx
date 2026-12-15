@@ -76,14 +76,14 @@ export async function Dashboard({
           <span className="journal-label">Ademato Watches</span>
           <h1>{own ? "My drafts" : "Journal"}</h1>
         </div>
-        <div className="journal-heading" style={{ margin: 0 }}>
+        <nav className="journal-actions" aria-label="Editorial tools">
           {!own && <Link href="/admin/globals/featured">Featured articles</Link>}
           {!own && <Link href="/admin/collections/placements">Website images</Link>}
           {!own && <Link href="/preview/journal">Journal SEO</Link>}
           <Link className="journal-create" href={path + "/create"}>
             New article <span aria-hidden="true">+</span>
           </Link>
-        </div>
+        </nav>
       </header>
       <div className="journal-heading">
         <h2>Recent articles</h2>
@@ -97,11 +97,11 @@ export async function Dashboard({
       ) : (
         <ul>
           {feed.docs.map((article) => (
-            <li key={article.id}>
+            <li key={article.id} data-live={live.has(article.id)}>
               <Link href={path + "/" + article.id}>
                 <strong>{article.title || "Untitled article"}</strong>
                 <span className="journal-status">{status(article)}</span>
-                <time dateTime={article.updatedAt}>
+                <time dateTime={article.updatedAt} title="Last updated in UTC">
                   {dateFormat.format(new Date(article.updatedAt))} UTC
                 </time>
               </Link>

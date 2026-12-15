@@ -82,6 +82,17 @@ const content = {
   },
 }
 
+test("Password help directs staff to an administrator without offering disabled email resets", async () => {
+  const help = await fetch(base + "/admin/forgot", { redirect: "error" })
+  assert.equal(help.status, 200)
+  assert.match(help.headers.get("x-robots-tag") || "", /noindex/)
+  const html = await help.text()
+  assert.match(html, /Contact a CMS administrator/)
+  // Payload can stream this view as a React server component.
+  assert.ok(html.includes("/admin/login") && html.includes("Back to sign in"))
+  assert.doesNotMatch(html, /<input[^>]+type="email"/)
+})
+
 test("Private routes reject anonymous readers", async () => {
   for (const path of [
     "authors",

@@ -56,7 +56,7 @@ export default async function JournalPostPage({ params, searchParams }: Props) {
         </Link>
 
         {cat && (
-          <p className="mb-5 font-sans text-[11px] font-medium tracking-[0.28em] uppercase">
+          <p className="mb-5 text-balance font-sans text-[11px] font-medium tracking-[0.28em] uppercase">
             <Link
               href={categoryHref(cat)}
               className="text-gold-readable hover:text-foreground transition-colors"
@@ -78,19 +78,21 @@ export default async function JournalPostPage({ params, searchParams }: Props) {
             )}
           </p>
         )}
-        <h1 className="text-foreground font-serif text-[36px] leading-[1.05] font-light tracking-[-0.01em] md:text-[52px] lg:text-[60px]">
+        <h1 className="text-foreground text-balance font-serif text-[36px] leading-[1.05] font-light tracking-[-0.01em] md:text-[52px] lg:text-[60px]">
           {post.title}
         </h1>
         <p className="text-muted-foreground mx-auto mt-6 max-w-xl font-serif text-[20px] leading-[1.5] font-light italic lg:text-[22px]">
           {post.excerpt}
         </p>
 
-        <div className="text-muted-foreground mt-8 flex items-center justify-center gap-3 font-sans text-[12px] tracking-wide">
-          <span>{post.author}</span>
-          <span className="bg-border h-3 w-px" aria-hidden="true" />
-          <span>{fmtDate(post.publishedAt)}</span>
-          <span className="bg-border h-3 w-px" aria-hidden="true" />
-          <span>{post.readingMinutes} min read</span>
+        <div className="text-muted-foreground mt-8 flex flex-wrap items-center justify-center gap-x-3 gap-y-1.5 font-sans text-xs tracking-wide">
+          {post.author && <span className="max-sm:basis-full">{post.author}</span>}
+          <span className="inline-flex items-center gap-3">
+            {post.author && <span className="bg-border hidden h-3 w-px sm:block" aria-hidden="true" />}
+            <time dateTime={post.publishedAt}>{fmtDate(post.publishedAt)}</time>
+            <span className="bg-border h-3 w-px" aria-hidden="true" />
+            <span>{post.readingMinutes} min read</span>
+          </span>
         </div>
       </header>
 

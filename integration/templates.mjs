@@ -194,14 +194,18 @@ export function prepareTemplates(snapshot, review) {
     throw Error("Review inventory cache boundaries")
   writeFileSync(
     join(review, "runtime/r2.ts"),
-    'import { cache } from "react"\nimport { reconcileAvailability } from "./availability"\n' +
+    'import { cache } from "react"\nimport { loadInventoryShard, reconcileAvailability } from "./availability"\n' +
       r2.slice(imports, begin) +
       `
-const fetchShard = unstable_cache(
-  async (key: string) => fetchJson<WatchIndexEntry[]>("/inventory/_all/" + key + ".json"),
-  ["review-shard", R2_BASE],
+const cachedShard = unstable_cache(
+  async (key: string) => loadInventoryShard(() =>
+    fetchJson<WatchIndexEntry[]>("/inventory/_all/" + key + ".json")),
+  ["review-shard-v2", R2_BASE],
   { revalidate: 60, tags: ["r2:inventory"] }
 )
+async function fetchShard(key: string) {
+  return cachedShard(key).catch(() => null)
+}
 async function cachedFetchAll() {
   const shards = await Promise.all(INDEX_SHARDS.map(key => fetchShard(key)))
   if (shards.every(items => items === null))
@@ -223,7 +227,7 @@ async function readDetail(path: string) {
   const detail = await fetchJson<R2WatchPayload>(path)
   if (!detail || detail.stolen) return null
   const key = detail.sku?.match(/[0-9]$/)?.[0] ?? "x"
-  const entries = (await fetchShard(key)) ?? (await cachedFetchAll())
+  const entries = await fetchShard(key)
   return reconcileAvailability(detail, entries)
 }
 const cachedFetchBySlug = cache((slug: string) =>

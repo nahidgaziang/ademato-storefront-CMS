@@ -1,9 +1,37 @@
 import assert from "node:assert/strict"
 import test from "node:test"
-import { reconcileAvailability } from "../integration/review/runtime/availability.ts"
+import {
+  loadInventoryShard,
+  reconcileAvailability,
+} from "../integration/review/runtime/availability.ts"
 
 const available = { id: "watch-a", sku: "AD-26-5177", status: "AVAILABLE", model: "Daytona" }
 const sold = { ...available, status: "SOLD" }
+
+test("A transient inventory failure retries once and a persistent failure is not cacheable", async () => {
+  let reads = 0
+  const entries = await loadInventoryShard(async () => (++reads === 1 ? null : [sold]))
+  assert.equal(reads, 2)
+  assert.equal(reconcileAvailability(available, entries).status, "SOLD")
+  reads = 0
+  await assert.rejects(
+    loadInventoryShard(async () => {
+      reads++
+      return null
+    }),
+    /Inventory shard unavailable/
+  )
+  assert.equal(reads, 2)
+  reads = 0
+  assert.deepEqual(
+    await loadInventoryShard(async () => {
+      reads++
+      return []
+    }),
+    []
+  )
+  assert.equal(reads, 1)
+})
 
 test("A sold archive entry overrides a stale available detail, in either refresh order", () => {
   for (const [detail, listed] of [

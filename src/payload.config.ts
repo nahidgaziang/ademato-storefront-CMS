@@ -40,6 +40,7 @@ export default buildConfig({
   cors: [origin.origin],
   cookiePrefix: "ademato-cms",
   admin: {
+    avatar: "default",
     user: "users",
     meta: { titleSuffix: " | Ademato Editorial", defaultOGImageType: "off" },
     components: {

@@ -1,3 +1,21 @@
+diff --git a/components/footer.tsx b/components/footer.tsx
+--- a/components/footer.tsx
++++ b/components/footer.tsx
+@@ -227,6 +227,6 @@
+             {/* Copyright + legal disclaimer */}
+             <div className="text-center sm:max-w-[340px] sm:text-right">
+-              <p className="font-sans text-[11px] font-light text-[#F7F4EF]/40">
++              <p className="font-sans text-[11px] font-light text-[#F7F4EF]/60">
+                 © {new Date().getFullYear()} Ademato. All rights reserved.
+               </p>
+               {/* Consent has to be as easy to withdraw as it was to give
+@@ -239,6 +239,4 @@
+                 Cookie preferences
+               </button>
+-              {/* Kept at /60 rather than the copyright's /40 so it clears 4.5:1
+-                  against the footer. */}
+               <p className="mt-2 font-sans text-[11px] leading-[1.6] font-light text-[#F7F4EF]/60">
+                 Ademato Watches is an independent wholesale dealer and is not affiliated with Rolex
 diff --git a/components/header.tsx b/components/header.tsx
 index 3de1128..43e0f45 100644
 --- a/components/header.tsx

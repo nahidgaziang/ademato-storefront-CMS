@@ -6,14 +6,18 @@ import { site } from "../../seo/defaults"
 function Photograph({
   image,
   hero = false,
+  fallbackCaption,
 }: {
   image: Media | number | null | undefined
   hero?: boolean
+  fallbackCaption?: string
 }) {
   if (!image || typeof image !== "object" || !image.filename) return null
   const src = (filename: string) =>
     "/api/media/file/" + encodeURIComponent(filename) + "?v=" + encodeURIComponent(image.updatedAt)
-  const variant = hero ? image.sizes?.desktopHero : image.sizes?.inline
+  // The storefront applies the focal point to the uncropped inline asset.
+  const variant = image.sizes?.inline
+  const caption = [image.caption, image.credit].filter(Boolean).join(" · ") || fallbackCaption
   return (
     <figure className={hero ? "hero" : undefined}>
       <picture>
@@ -29,9 +33,7 @@ function Photograph({
           style={{ objectPosition: (image.focalX ?? 50) + "% " + (image.focalY ?? 50) + "%" }}
         />
       </picture>
-      {(image.caption || image.credit) && (
-        <figcaption>{[image.caption, image.credit].filter(Boolean).join(" · ")}</figcaption>
-      )}
+      {caption && <figcaption>{caption}</figcaption>}
     </figure>
   )
 }
@@ -106,12 +108,13 @@ export function Article({ doc }: { doc: Post }) {
     .map((item) => (item && typeof item === "object" ? item.name : ""))
     .filter(Boolean)
   const byline = doc.author && typeof doc.author === "object" ? doc.author.name : "Author pending"
+  const published = doc.publicationDate || doc.publishedAt
   const date =
-    doc.publishedAt &&
-    new Intl.DateTimeFormat("en-GB", { dateStyle: "long", timeZone: "UTC" }).format(
-      new Date(doc.publishedAt)
+    published &&
+    new Intl.DateTimeFormat("en-US", { dateStyle: "long", timeZone: "UTC" }).format(
+      new Date(published)
     )
-  const minutes = doc.readingMinutes || Math.ceil(words(doc.content?.root) / 220)
+  const minutes = doc.readingMinutes || Math.max(1, Math.ceil(words(doc.content?.root) / 220))
   return (
     <>
       <nav>
@@ -128,24 +131,25 @@ export function Article({ doc }: { doc: Post }) {
           <h1>{doc.title || "Untitled article"}</h1>
           {doc.excerpt && <p className="excerpt">{doc.excerpt}</p>}
           <div className="details">
-            {[byline, date, minutes && minutes + " min read"].filter(Boolean).join("   |   ")}
+            <span>{byline}</span>
+            <span>{[date, minutes + " min read"].filter(Boolean).join("   |   ")}</span>
           </div>
         </header>
-        <Photograph image={doc.coverImage} hero />
+        <Photograph
+          image={doc.coverImage}
+          hero
+          fallbackCaption={section[0] ? section[0] + " — Ademato archive" : "Ademato archive"}
+        />
         <article>
           {doc.content?.root?.children?.length ? (
-            <RichText data={doc.content} converters={converters} />
+            <RichText className="rich-text" data={doc.content} converters={converters} />
           ) : (
             <p className="empty">Article text will appear here once saved.</p>
           )}
+          {doc.gallery?.map((image, i) => (
+            <Photograph key={i} image={image} />
+          ))}
         </article>
-        {!!doc.gallery?.length && (
-          <section aria-label="Photo gallery" className="gallery">
-            {doc.gallery.map((image, i) => (
-              <Photograph key={i} image={image} />
-            ))}
-          </section>
-        )}
       </main>
     </>
   )
