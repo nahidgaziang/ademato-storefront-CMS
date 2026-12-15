@@ -180,3 +180,36 @@
 .article-workflow [role="alert"] {
   color: var(--theme-error-600);
 }
+
+/* Keep the article identity visible while staff scroll to the remaining
+   columns. Keep native sorting, selection and column customization. */
+@media (max-width: 768px) {
+  .collection-list--posts .table {
+    /* Put the gutter on the scrolling content so the title pins to the edge. */
+    padding-left: 0;
+    overscroll-behavior-x: contain;
+    scroll-padding-inline-start: min(43vw, 13rem);
+  }
+  .collection-list--posts .table > table {
+    margin-inline-start: var(--gutter-h);
+  }
+  .collection-list--posts .table :is(th, td) {
+    padding-inline: 0.6rem;
+  }
+  .collection-list--posts .table :is(#heading-title, .cell-title) {
+    position: sticky;
+    inset-inline-start: 0;
+    z-index: 2;
+    min-width: min(43vw, 13rem);
+    max-width: min(43vw, 13rem);
+    overflow-wrap: anywhere;
+    background: var(--theme-bg);
+    box-shadow: 1px 0 var(--theme-elevation-150);
+  }
+  .collection-list--posts .table tbody tr:nth-child(odd) .cell-title {
+    background: var(--theme-elevation-50);
+  }
+  .collection-list--posts .table :is(#heading-_status, .cell-_status) {
+    min-width: 7rem;
+  }
+}

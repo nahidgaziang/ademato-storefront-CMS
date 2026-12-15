@@ -31,7 +31,8 @@ export function PlacementGrid({ cards }: { cards: Card[] }) {
         <Link href="/admin/collections/media">Media library ↗</Link>
       </header>
       <p>
-        Choose a location to preview or replace its photograph. Publishing updates this CMS only.
+        Choose a location to preview or replace its photograph. Publishing updates the local
+        storefront. Refresh the page there to see the change.
       </p>
       <div className="website-search">
         <input

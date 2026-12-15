@@ -205,7 +205,8 @@ export const posts: CollectionConfig = {
       type: "upload",
       relationTo: "media",
       admin: {
-        description: "Choose a landscape photograph. Allow space for both 4:3 and 16:9 crops.",
+        description:
+          "Without a cover, the Journal card shows text only. Choose a landscape photograph with room for 4:3 and 16:9 crops.",
       },
     },
     { name: "content", type: "richText", required: true },

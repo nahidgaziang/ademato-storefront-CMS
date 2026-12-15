@@ -85,16 +85,32 @@ const photo = await request("/api/watches/" + watch.id + "/photo")
 assert.equal(photo.headers.get("content-type"), "image/jpeg")
 assert.equal(Buffer.from(await photo.arrayBuffer()).readUInt16BE(), 0xffd8)
 await request("/api/watches/review-missing-watch", undefined, 404)
-for (const item of [watch, sold.watches[0]]) {
+// A single record can pass even when the next product has stale detail data.
+const examples = [
+  ...shop.watches.filter((item) => item.status === "AVAILABLE").slice(0, 3),
+  ...sold.watches.slice(0, 3),
+]
+for (const item of examples) {
   const redirect = await request("/watch/" + item.id, undefined, 308)
   const path = redirect.headers.get("location")
   assert.match(path, /^\/watches\/[\w-]+$/)
   const detail = await page(path)
   assert.ok(detail.includes(item.sku))
-  assert.ok(
-    detail.includes(item.status === "SOLD" ? "/request-similar?watchId=" : "/invoice?intent=b2b")
+  const links = [...detail.matchAll(/href="(\/(?:invoice|request-similar)\?[^"]*)"/g)].map(
+    (match) => match[1].replaceAll("&amp;", "&")
   )
+  const expected =
+    item.status === "SOLD"
+      ? "/request-similar?watchId=" + item.id
+      : "/invoice?intent=b2b&target=" + item.id
+  assert.ok(
+    links.includes(expected),
+    item.sku + " " + item.status + " received " + links.join(", ")
+  )
+  if (item.status === "SOLD")
+    assert.ok(!links.some((link) => link.startsWith("/invoice?")), item.sku + " offers an invoice")
 }
+console.log("Verified product links for", examples.map((item) => item.sku).join(", "))
 for (const path of ["/portal", "/wholesale/signup"]) {
   const res = await request(path, undefined, 307)
   assert.equal(res.headers.get("location"), "https://trade.adematowatches.com/sign-in")
@@ -150,12 +166,15 @@ if (process.argv.includes("--forms")) {
   await post("subscribe", { email: visitor.email })
   await post("leads/concierge", { ...visitor, requestType: "other", notes: "Isolated form test" })
   await post("leads/concierge", {}, 400)
-  await post("leads/trade", {
+  // Trade-ins are the visitor's watch. Inventory records can have no model.
+  const tradeIn = {
     ...visitor,
-    tradeInBrand: watch.brand,
-    tradeInModel: watch.model,
+    tradeInBrand: "Rolex",
+    tradeInModel: "Datejust",
     tradeInCondition: "Good",
-  })
+  }
+  await post("leads/trade", { ...tradeIn, tradeInModel: "" }, 400)
+  await post("leads/trade", tradeIn)
   await post("leads/appointment", {
     ...visitor,
     appointmentType: "viewing",
@@ -166,8 +185,8 @@ if (process.argv.includes("--forms")) {
   await post("leads/invoice", visitor)
   const sale = await post("leads/sell", {
     ...visitor,
-    brand: watch.brand,
-    model: watch.model,
+    brand: tradeIn.tradeInBrand,
+    model: tradeIn.tradeInModel,
     condition: "Good",
   })
   assert.match(sale.leadId, /^review-/)

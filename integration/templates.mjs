@@ -156,17 +156,20 @@ export function prepareTemplates(snapshot, review) {
   }
   mkdirSync(join(review, "runtime"), { recursive: true })
   // The full public index exceeds the Next.js per-entry cache limit. Keep the
-  // upstream mappings, status rules and detail reads, caching each shard instead.
+  // upstream mappings and status rules, caching each shard separately.
   const r2 = readFileSync(join(snapshot, "src/lib/inventory/r2-direct.ts"), "utf8").replaceAll(
     "\r\n",
     "\n"
   )
   const begin = r2.indexOf("const cachedFetchAll = unstable_cache(")
-  const end = r2.indexOf("const cachedFetchBySlug =", begin)
-  if (begin < 0 || end < 0) throw Error("Review inventory cache boundaries")
+  const imports = r2.indexOf("import { unstable_cache }")
+  const end = r2.indexOf("export function r2InventoryEnabled(", begin)
+  if (imports < 0 || begin < imports || end < begin)
+    throw Error("Review inventory cache boundaries")
   writeFileSync(
     join(review, "runtime/r2.ts"),
-    r2.slice(0, begin) +
+    'import { cache } from "react"\nimport { reconcileAvailability } from "./availability"\n' +
+      r2.slice(imports, begin) +
       `
 const fetchShard = unstable_cache(
   async (key: string) => fetchJson<WatchIndexEntry[]>("/inventory/_all/" + key + ".json"),
@@ -179,6 +182,21 @@ async function cachedFetchAll() {
     return fetchJson<WatchIndexEntry[]>("/inventory/_all.json")
   return shards.flatMap(items => items ?? [])
 }
+
+// There is no inventory webhook in review. Deduplicate detail reads within a
+// render only, and use the same cached SKU shard as the shop and archive.
+async function readDetail(path: string) {
+  const detail = await fetchJson<R2WatchPayload>(path)
+  if (!detail || detail.stolen) return null
+  const key = detail.sku?.match(/[0-9]$/)?.[0] ?? "x"
+  const entries = (await fetchShard(key)) ?? (await cachedFetchAll())
+  return reconcileAvailability(detail, entries)
+}
+const cachedFetchBySlug = cache((slug: string) =>
+  readDetail("/inventory/by-slug/" + encodeURIComponent(slug) + ".json"))
+const cachedFetchById = cache((id: string) =>
+  readDetail("/inventory/by-id/" + encodeURIComponent(id) + ".json"))
+
 ` +
       r2.slice(end)
   )
