@@ -102,6 +102,7 @@ copyFileSync(
 )
 const optimized = join(review, "public", "optimized")
 mkdirSync(optimized, { recursive: true })
+copyFileSync(join(dest, "src/app/favicon.ico"), join(review, "public/favicon.ico"))
 for (const logo of ["logo-light.avif", "logo-dark.avif"]) {
   copyFileSync(join(dest, "public", "optimized", logo), join(optimized, logo))
 }

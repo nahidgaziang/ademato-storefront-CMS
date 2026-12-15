@@ -35,6 +35,18 @@ The setup command uses `integration/templates.mjs` to assemble the review routes
 
 Do not deploy the review app as the production storefront. Staging still needs separate service configuration and an end-to-end test of real deliveries. Review pages are excluded from indexing. The [local sitemap](http://127.0.0.1:3100/sitemap.xml) combines the storefront, watch inventory and Journal using public canonical addresses. Social image URLs use the loopback reader. Set `REVIEW_ORIGIN` to its loopback HTTP origin if testing on a different port.
 
+### Journal performance comparison
+
+See the [mobile and desktop results](docs/journal-performance.md) for the measurements and follow-up work.
+
+The comparison uses the snapshot's original Journal templates and images alongside the CMS reader. Both use the same Next.js installation, local fonts, review CSS, noindex policy and simulated location. The reference build disables navigation prefetches in the header and footer because only Journal routes are mounted. The original Journal remains prerendered. The CMS reader renders published data on request. Use the comparison to investigate the complete page experience, including changes in content.
+
+1. Prepare and start the isolated reader as above. In the CMS directory, run `node integration/prepare-baseline.mjs <sibling-directory>` once. It creates a new `journal-reference` directory in that snapshot and refuses to overwrite it.
+2. In the sibling directory run `node node_modules/next/dist/bin/next build journal-reference --webpack`, then `node node_modules/next/dist/bin/next start journal-reference -H 127.0.0.1 -p 3114`.
+3. Install the benchmark tool in a separate temporary directory using `npm install --prefix <tool-directory> --ignore-scripts --no-audit --no-fund lighthouse@13.8.0`. Use a local Chrome installation. Set `CHROME_PATH` to its executable if necessary.
+4. Run `node integration/measure-journal.mjs <tool-directory>` from the CMS directory with ports 3001, 3100 and 3114 available to the running services. Leave the machine idle. The runner checks the site headers and page titles, then measures the Journal and Creating Icons in mobile and desktop profiles. It alternates the order across three rounds, launching a fresh browser for each measurement.
+5. Use the printed temporary directory to inspect individual Lighthouse reports and `results.json`. Keep raw reports private. Compare median performance, SEO, first and largest contentful paint, total blocking time, layout shifts and transferred KiB. Timings are in milliseconds. Check warnings and request failures before accepting results. The planned crawlability failure should remain in local SEO scores.
+
 ### Published content API
 
 Send server-side GET requests under `/api/storefront/` with `Authorization: Bearer <STOREFRONT_READ_TOKEN>`. The review server uses `http://127.0.0.1:3001` by default. Set `CMS_API_ORIGIN` only to a trusted loopback CMS for isolated testing. Never send the token to a browser or use a staff login for delivery.

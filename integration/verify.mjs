@@ -37,6 +37,9 @@ async function page(path, expected = 200) {
   return html
 }
 assert.equal((await fetch(api + "journal")).status, 401)
+const icon = await fetch(viewer + "/favicon.ico", { redirect: "error" })
+assert.equal(icon.status, 200)
+assert.deepEqual([...new Uint8Array(await icon.arrayBuffer()).slice(0, 4)], [0, 0, 1, 0])
 const topics = (await get("categories")).items
 const list = await get("journal?curated=1")
 assert.ok(topics.length && list.lead, "Import and publish the Journal before running this check.")
