@@ -149,7 +149,8 @@ index afd1607..692652f 100644
 @@ -1,14 +1,7 @@
 -import Link from "next/link"
 +import Link from "../../app/link"
- import Image from "next/image"
+-import Image from "next/image"
++import Image from "../../app/journal-image"
 -import type { JournalPost } from "@/lib/journal/posts"
 -
 -function fmtDate(iso: string) {
@@ -164,7 +165,7 @@ index afd1607..692652f 100644
 
  /**
   * The Journal's standard story card — same markup as the index grid, extracted
-@@ -29,18 +22,19 @@ export function JournalPostCard({
+@@ -29,18 +22,21 @@ export function JournalPostCard({
  }) {
    return (
      <Link href={`/journal/${post.slug}`} className="group block">
@@ -175,6 +176,8 @@ index afd1607..692652f 100644
 -          alt={post.title}
 +          src={post.cover.src}
 +          alt={post.cover.alt}
++          width={post.cover.width}
++          height={post.cover.height}
 +          style={position(post.cover)}
            fill
            sizes={imageSizes}

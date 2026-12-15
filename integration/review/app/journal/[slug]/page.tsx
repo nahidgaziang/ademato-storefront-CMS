@@ -1,9 +1,8 @@
 import type { Metadata } from "next"
 import Link from "../../link"
-import Image from "next/image"
+import Image from "../../journal-image"
 import { ArrowLeft } from "lucide-react"
 import { CategoryListing } from "../../../components/journal/category-listing"
-import { JOURNAL_HERO_BLUR } from "@/lib/hero-blur"
 import { categoryHref, subcategoryHref, position } from "../../catalog"
 import { date as fmtDate, directory, detail, listing, pageNumber } from "../../content"
 import { articleMetadata, sectionMetadata, StructuredData } from "../../seo"
@@ -102,12 +101,12 @@ export default async function JournalPostPage({ params, searchParams }: Props) {
             <Image
               src={post.cover.src}
               alt={post.cover.alt}
+              width={post.cover.width}
+              height={post.cover.height}
               style={position(post.cover)}
               fill
               priority
-              placeholder="blur"
-              blurDataURL={JOURNAL_HERO_BLUR}
-              sizes="(min-width: 1024px) 1060px, 95vw"
+              sizes="(min-width: 1100px) 1036px, (min-width: 1024px) calc(100vw - 64px), calc(100vw - 40px)"
               className="object-cover"
             />
             <div className="pointer-events-none absolute inset-0 ring-1 ring-black/5 ring-inset" />
@@ -136,9 +135,11 @@ export default async function JournalPostPage({ params, searchParams }: Props) {
                     <Image
                       src={p.cover.src}
                       alt={p.cover.alt}
+                      width={p.cover.width}
+                      height={p.cover.height}
                       style={position(p.cover)}
                       fill
-                      sizes="(min-width: 768px) 520px, 95vw"
+                      sizes="(min-width: 1100px) 494px, (min-width: 768px) 45vw, calc(100vw - 40px)"
                       className="object-cover transition-transform duration-[1.2s] ease-out group-hover:scale-[1.04]"
                     />
                     <div className="pointer-events-none absolute inset-0 ring-1 ring-black/5 ring-inset" />

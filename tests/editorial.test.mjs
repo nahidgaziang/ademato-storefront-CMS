@@ -148,7 +148,7 @@ test("Storefront delivery follows publication, revisions, redirects and withdraw
   const title = "Daylight and the blue dial " + slug
   const cover = await upload(
     token,
-    await sharp({ create: { width: 200, height: 130, channels: 3, background: "#235" } })
+    await sharp({ create: { width: 720, height: 480, channels: 3, background: "#235" } })
       .png()
       .toBuffer(),
     "png"
@@ -226,6 +226,17 @@ test("Storefront delivery follows publication, revisions, redirects and withdraw
       assert.equal(markup.includes("Journal test paragraph"), url !== "/journal")
     }
     assert.equal((await fetch(viewer + doc.cover.src)).status, 200)
+    const small = doc.cover.src + "?w=320"
+    for (let repeat = 0; repeat < 2; repeat++) {
+      const variant = await fetch(viewer + small)
+      assert.equal(variant.status, 200)
+      assert.match(variant.headers.get("cache-control"), /no-store/)
+      assert.equal(variant.headers.get("cache-tag"), "cms-post-" + slug)
+      const meta = await sharp(Buffer.from(await variant.arrayBuffer())).metadata()
+      assert.equal(meta.width, 320)
+      assert.equal(meta.height, 213)
+    }
+    assert.equal((await fetch(viewer + doc.cover.src + "?w=321")).status, 400)
   }
   await revise({ title: "New title", slug: slug + "-next", noIndex: true, _status: "published" })
   const movedState = await get("revisions")
@@ -253,6 +264,7 @@ test("Storefront delivery follows publication, revisions, redirects and withdraw
     assert.notEqual(currentStory.modifiedAt, doc.modifiedAt)
   }
   await read(asset, 404)
+  if (viewer) assert.equal((await fetch(viewer + doc.cover.src + "?w=320")).status, 404)
   const current = (await get(route + "-next")).cover.src
   await api(record + "/archive", { token, method: "POST" })
   await read(route, 404)
@@ -260,6 +272,7 @@ test("Storefront delivery follows publication, revisions, redirects and withdraw
   await read(current.replace("/editorial-media/", ""), 404)
   if (viewer) {
     assert.ok(!(await publishedMap()).includes(slug))
+    assert.equal((await fetch(viewer + current + "?w=320")).status, 404)
     assert.equal((await fetch(viewer + "/" + route + "-next")).status, 404)
     assert.equal((await fetch(viewer + current)).status, 404)
   }

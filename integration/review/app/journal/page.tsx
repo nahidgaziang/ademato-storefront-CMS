@@ -13,7 +13,6 @@ import {
 import { Pages, Unavailable } from "../state"
 import { categoryHref, position, site } from "../catalog"
 import { JournalPostCard } from "../../components/journal/post-card"
-import { JOURNAL_HERO_BLUR } from "@/lib/hero-blur"
 import { storefront } from "../../runtime/discovery"
 
 const metadata: Metadata = {
@@ -107,12 +106,11 @@ export default async function JournalPage({ searchParams }: Props) {
                     placement="journal-lead"
                     src={lead.cover.src}
                     alt={lead.cover.alt}
+                    intrinsicWidth={lead.cover.width}
                     style={position(lead.cover)}
                     fill
                     priority
-                    placeholder="blur"
-                    blurDataURL={JOURNAL_HERO_BLUR}
-                    sizes="(min-width: 1024px) 660px, 95vw"
+                    sizes="(min-width: 1180px) 627px, (min-width: 1024px) 53vw, calc(100vw - 40px)"
                     className="object-cover transition-transform duration-[1.2s] ease-out group-hover:scale-[1.03]"
                   />
                   <div className="pointer-events-none absolute inset-0 ring-1 ring-black/5 ring-inset" />
@@ -160,7 +158,12 @@ export default async function JournalPage({ searchParams }: Props) {
 
         <div className="grid gap-x-12 gap-y-14 md:grid-cols-2">
           {rest.map((post) => (
-            <JournalPostCard key={post.slug} post={post} kicker={post.category?.name} />
+            <JournalPostCard
+              key={post.slug}
+              post={post}
+              kicker={post.category?.name}
+              imageSizes="(min-width: 1180px) 355px, (min-width: 1024px) 29vw, (min-width: 768px) 45vw, calc(100vw - 40px)"
+            />
           ))}
         </div>
         {!total && !lead && <p>New stories are coming soon.</p>}

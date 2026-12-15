@@ -11,8 +11,11 @@ assert.equal(
   "13.8.0"
 )
 const runs = 3
+const previous = process.argv.includes("--previous")
 const targets = [
-  ["baseline", "http://127.0.0.1:3114", "journal-baseline"],
+  previous
+    ? ["baseline", "http://127.0.0.1:3115", "local-review"]
+    : ["baseline", "http://127.0.0.1:3114", "journal-baseline"],
   ["cms", "http://127.0.0.1:3100", "local-review"],
 ]
 const pages = [
@@ -101,6 +104,12 @@ for (let run = 1; run <= runs; run++) {
           kib: Math.round(metric("total-byte-weight") / 1024),
           images: size("image"),
           scripts: size("script"),
+          resizedImages: requests.filter(
+            (r) =>
+              r.resourceType === "Image" &&
+              r.url.includes("/editorial-media/") &&
+              new URL(r.url).searchParams.has("w")
+          ).length,
           seoFailures,
           failed,
           warnings: report.runWarnings,

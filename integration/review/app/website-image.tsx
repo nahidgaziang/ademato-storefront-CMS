@@ -13,6 +13,7 @@ import {
 import type { ImageProps } from "next/image"
 import type { ImageData } from "./content"
 import defaults from "../media.json"
+import { editorialSrcSet } from "../runtime/image-sizes"
 
 type Photo = ImageData & { original?: boolean }
 export type Placement = { slot: string; image: Photo | null; mobileImage: Photo | null }
@@ -36,6 +37,7 @@ const desktop = () => false
 type Props = Omit<ImageProps, "src"> & {
   src: string
   placement?: "journal-lead" | "editorial-menu"
+  intrinsicWidth?: number
 }
 
 // The original Journal assignments follow editorial changes. A replacement
@@ -58,6 +60,7 @@ export default function WebsiteImage(props: Props) {
       ? {
           src,
           alt,
+          width: props.intrinsicWidth,
           focalX: 50,
           focalY: 50,
         }
@@ -110,7 +113,10 @@ function Picture({
     const img = imageRef.current
     if (img?.complete && !img.naturalWidth) retry(img)
   }, [])
-  const { className, fill, priority, loading, width, height, decoding } = props
+  const { className, fill, priority, loading, width, height, decoding, sizes } = props
+  const srcSet = slot === "journal-lead" ? editorialSrcSet(primary.src, primary.width) : undefined
+  const mobileSet =
+    slot === "journal-lead" && override ? editorialSrcSet(override.src, override.width) : undefined
   const showcase = slot === "wholesale-hero" && visible.original
   const style: CSSProperties = {
     ...(fill ? { position: "absolute", inset: 0, width: "100%", height: "100%" } : {}),
@@ -123,12 +129,20 @@ function Picture({
   }
   return (
     <picture className="contents">
-      {override && <source media={mobileQuery} srcSet={override.src} />}
+      {override && (
+        <source
+          media={mobileQuery}
+          srcSet={mobileSet ?? override.src}
+          sizes={mobileSet ? sizes : undefined}
+        />
+      )}
       <img
         ref={imageRef}
         data-placement={slot}
         className={className}
         src={primary.src}
+        srcSet={srcSet}
+        sizes={srcSet ? sizes : undefined}
         alt={props["aria-hidden"] ? "" : visible.alt}
         aria-hidden={props["aria-hidden"]}
         width={width}
