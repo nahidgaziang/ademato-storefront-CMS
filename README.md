@@ -26,6 +26,8 @@ The setup command uses `integration/templates.mjs` to assemble the review routes
 
 ### Engineering review
 
+Use the [staging handover](docs/staging-handover.md) for deployment preparation, acceptance and rollback.
+
 1. From the CMS directory, run `node integration/verify-commerce.mjs <sibling-directory>` against a fresh local build. Add `--forms` to exercise the original submission handlers with synthetic inputs. Run once per fresh test session, since the storefront's rate limits still apply.
 2. Try a model search, shop filters, sorting and Load more. Open available and sold products, then check the relevant invoice or sourcing link. Confirm the selected watch carries through to the invoice. Check both phone and desktop layouts.
 3. Submit a test contact message and newsletter address. The reader logs an operation and a synthetic receipt. Expand **Local review** to see the last simulated conversion. Exercise the cookie preferences link in the footer. The local country endpoint simulates the US, the map is disabled and analytics scripts are excluded. External portal, social, mail and WhatsApp links still lead outside the review site.
@@ -38,6 +40,7 @@ Do not deploy the review app as the production storefront. Staging still needs s
 ### Journal performance comparison
 
 See the [mobile and desktop results](docs/journal-performance.md) for the measurements and follow-up work.
+See the [responsive image comparison](docs/journal-optimization.md) for the follow-up benchmarks on the same CMS content.
 
 The comparison uses the snapshot's original Journal templates and images alongside the CMS reader. Both use the same Next.js installation, local fonts, review CSS, noindex policy and simulated location. The reference build disables navigation prefetches in the header and footer because only Journal routes are mounted. The original Journal remains prerendered. The CMS reader renders published data on request. Use the comparison to investigate the complete page experience, including changes in content.
 
@@ -46,6 +49,8 @@ The comparison uses the snapshot's original Journal templates and images alongsi
 3. Install the benchmark tool in a separate temporary directory using `npm install --prefix <tool-directory> --ignore-scripts --no-audit --no-fund lighthouse@13.8.0`. Use a local Chrome installation. Set `CHROME_PATH` to its executable if necessary.
 4. Run `node integration/measure-journal.mjs <tool-directory>` from the CMS directory with ports 3001, 3100 and 3114 available to the running services. Leave the machine idle. The runner checks the site headers and page titles, then measures the Journal and Creating Icons in mobile and desktop profiles. It alternates the order across three rounds, launching a fresh browser for each measurement.
 5. Use the printed temporary directory to inspect individual Lighthouse reports and `results.json`. Keep raw reports private. Compare median performance, SEO, first and largest contentful paint, total blocking time, layout shifts and transferred KiB. Timings are in milliseconds. Check warnings and request failures before accepting results. The planned crawlability failure should remain in local SEO scores.
+
+To compare the same articles before and after a change, keep the previous isolated review build on port 3115, serve the current build on port 3100, and append `--previous` to the benchmark command. Point both review builds at the same local CMS.
 
 ### Published content API
 
