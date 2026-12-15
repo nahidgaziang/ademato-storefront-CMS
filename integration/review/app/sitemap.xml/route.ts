@@ -1,30 +1,33 @@
 import { data } from "../content"
 import { site } from "../catalog"
-export async function GET() {
-  const pages = await data<{ items: { url: string; lastModified: string }[] }>("sitemap")
-  if (!pages) return new Response("Journal unavailable", { status: 503 })
-  const urls = pages.items.map(({ url, lastModified }) => {
-    if (!url.startsWith(site + "/journal/") || !/^[a-z0-9/-]+$/.test(url.slice(site.length)))
-      throw Error("Invalid sitemap URL")
-    return (
-      "<url><loc>" +
-      url +
-      "</loc><lastmod>" +
-      new Date(lastModified).toISOString() +
-      "</lastmod></url>"
-    )
-  })
-  return new Response(
-    '<?xml version="1.0" encoding="UTF-8"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9"><url><loc>' +
-      site +
-      "/journal</loc></url>" +
-      urls.join("") +
-      "</urlset>",
-    {
+import storefrontSitemap from "../../runtime/storefront-sitemap"
+import { mergePages, renderSitemap, type JournalEntry } from "../../runtime/sitemap"
+
+export const dynamic = "force-dynamic"
+
+export async function GET(request: Request) {
+  const parts = new URL(request.url).searchParams.getAll("part")
+  const missing = () => new Response(null, { status: 404 })
+  if (parts.length > 1 || (parts.length && !/^[1-9]\d{0,4}$/.test(parts[0]))) return missing()
+  const part = parts.length ? Number(parts[0]) : null
+  try {
+    const [base, journal] = await Promise.all([
+      storefrontSitemap(),
+      data<{ items: JournalEntry[] }>("sitemap"),
+    ])
+    if (!journal) throw Error("Journal unavailable")
+    const xml = renderSitemap(site, mergePages(site, base, journal.items), part)
+    if (!xml) return missing()
+    return new Response(xml, {
       headers: {
         "Content-Type": "application/xml; charset=utf-8",
         "Cache-Control": "private, no-store",
       },
-    }
-  )
+    })
+  } catch {
+    return new Response("Sitemap temporarily unavailable", {
+      status: 503,
+      headers: { "Cache-Control": "no-store", "Retry-After": "60" },
+    })
+  }
 }

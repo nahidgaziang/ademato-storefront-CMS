@@ -1,5 +1,6 @@
 import type { Metadata } from "next"
 import type { Story } from "./content"
+import { storefront } from "../runtime/discovery"
 import { type Category, type Topic, categoryHref, subcategoryHref, site } from "./catalog"
 
 export function sectionMetadata(category: Category, page: number, sub?: Topic): Metadata {
@@ -19,39 +20,7 @@ export function sectionMetadata(category: Category, page: number, sub?: Topic): 
   }
 }
 
-function photo(post: Story) {
-  const img = post.seo.socialImage
-  if (!img) return undefined
-  const origin = process.env.REVIEW_ORIGIN || "http://127.0.0.1:3100"
-  if (!/^http:\/\/127\.0\.0\.1:\d{1,5}$/.test(origin)) throw Error("Invalid review origin")
-  return { url: origin + img.src, alt: img.alt, width: img.width, height: img.height }
-}
-
-export function articleMetadata(post: Story): Metadata {
-  const { seo } = post
-  const image = photo(post)
-  const social = {
-    title: seo.socialTitle,
-    description: seo.socialDescription,
-    images: image ? [image] : [],
-  }
-  return {
-    title: seo.title,
-    description: seo.description,
-    alternates: { canonical: seo.canonical },
-    // Review is always private, including articles intended for indexing.
-    robots: { index: false, follow: false },
-    openGraph: {
-      ...social,
-      type: "article",
-      siteName: "Ademato",
-      url: seo.canonical,
-      publishedTime: post.publishedAt,
-      modifiedTime: post.modifiedAt,
-    },
-    twitter: { ...social, card: "summary_large_image" },
-  }
-}
+export const articleMetadata = storefront.articleMetadata
 
 export function StructuredData({ post }: { post: Story }) {
   const { category, subcategory, seo, author } = post
@@ -80,7 +49,7 @@ export function StructuredData({ post }: { post: Story }) {
           ? { "@type": author === "Ademato Editorial" ? "Organization" : "Person", name: author }
           : undefined,
         publisher: { "@type": "Organization", name: "Ademato", url: site },
-        image: photo(post)?.url,
+        image: storefront.image(seo.socialImage)?.url,
       },
       {
         "@type": "BreadcrumbList",

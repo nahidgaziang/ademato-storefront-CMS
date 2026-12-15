@@ -14,6 +14,7 @@ import { Pages, Unavailable } from "../state"
 import { categoryHref, position, site } from "../catalog"
 import { JournalPostCard } from "../../components/journal/post-card"
 import { JOURNAL_HERO_BLUR } from "@/lib/hero-blur"
+import { storefront } from "../../runtime/discovery"
 
 const metadata: Metadata = {
   title: "Journal | Luxury Watch Insights & Stories | Ademato",
@@ -23,16 +24,7 @@ const metadata: Metadata = {
     title: "Journal | Ademato",
     description:
       "Reference guides, model breakdowns, and market analysis for the modern Rolex trade.",
-    url: "https://www.adematowatches.com/journal",
     siteName: "Ademato",
-    images: [
-      {
-        url: "https://www.adematowatches.com/og-journal.jpg",
-        width: 1200,
-        height: 630,
-        alt: "Ademato Journal",
-      },
-    ],
     type: "website",
   },
   twitter: {
@@ -40,7 +32,6 @@ const metadata: Metadata = {
     title: "Journal | Ademato",
     description:
       "Reference guides, model breakdowns, and market analysis for the modern Rolex trade.",
-    images: ["https://www.adematowatches.com/og-journal.jpg"],
   },
 }
 
@@ -48,10 +39,15 @@ type Props = { searchParams: Promise<{ page?: string | string[] }> }
 export async function generateMetadata({ searchParams }: Props): Promise<Metadata> {
   const page = pageNumber((await searchParams).page)
   const canonical = site + "/journal" + (page > 1 ? "?page=" + page : "")
+  const photo = storefront.image(
+    (await placements()).find((item) => item.slot === "journal-lead")?.image
+  )
+  const images = photo ? [photo] : []
   return {
     ...metadata,
     alternates: { canonical },
-    openGraph: { ...metadata.openGraph, url: canonical },
+    openGraph: { ...metadata.openGraph, url: canonical, images },
+    twitter: { ...metadata.twitter, images },
   }
 }
 

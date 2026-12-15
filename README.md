@@ -20,7 +20,7 @@ The review app combines the published CMS with the public storefront templates. 
 2. From this CMS directory, run `node --env-file=.env integration/setup.mjs <storefront-path> <new-sibling-directory>`. Use a trusted, clean storefront checkout. The script copies tracked application files and assets without Git history, deployments or environment files. Windows skips the unused image with two vertical bars in its filename. The destination records the source revision. Running setup again against that revision refreshes the review files and server credential. Use a new directory for a different revision.
 3. In the destination directory run `npm ci --legacy-peer-deps`, then `node node_modules/next/dist/bin/next build review --webpack`. Start the reader with `node node_modules/next/dist/bin/next start review -H 127.0.0.1 -p 3100`. Keep the generated environment files private.
 4. Open [the homepage](http://127.0.0.1:3100/) or [the local Journal](http://127.0.0.1:3100/journal). Publish an article in the CMS and refresh the reader. A new draft must leave the published page unchanged. Archive it to withdraw the page. The reader verifies the current publication revisions before reusing cached JSON. If that check fails, it reads the published API directly.
-5. With the Journal and website image catalog imported and both local servers running, return to the CMS directory and run `node --env-file=.env integration/verify.mjs`. This read-only check verifies the 24 catalog entries, published photographs, local fallbacks, articles, topic pages, metadata, Journal sitemap and redirects. Open the desktop Editorial menu in a browser to check its featured photograph.
+5. With the Journal and website image catalog imported and both local servers running, return to the CMS directory and run `node --env-file=.env integration/verify.mjs`. This read-only check verifies the 24 catalog entries, published photographs, local fallbacks, articles, topic pages, metadata, combined sitemap and redirects. Open the desktop Editorial menu in a browser to check its featured photograph.
 
 The setup command uses `integration/templates.mjs` to assemble the review routes and `integration/storefront.patch` to adapt the header and Journal components. It resolves the public image origin from a single shop result and saves it in the generated reader's private environment. Keep source changes here in the CMS repository. The sibling directory is generated and should never be committed. The reviewed storefront revision is `3e641c4`.
 
@@ -33,7 +33,7 @@ The setup command uses `integration/templates.mjs` to assemble the review routes
 5. Check product links from both Shop and Archive. The reader fetches details once per render and checks the matching record in the listing's cached SKU shard. A sale or reservation in either source blocks invoicing. A missing match, mismatched SKU or hidden record suppresses the detail. This can temporarily hide a newly listed product while the index refreshes. The commerce check samples up to three available watches and three sold watches and verifies their exact link targets.
 6. At 360 and 390 pixels, check that the footer email field and Subscribe button fit without horizontal scrolling. In the CMS Articles list, scroll across the columns and confirm that the title stays visible while inspecting dates and status.
 
-Do not deploy the review app as the production storefront. Staging still needs separate service configuration and an end-to-end test of real deliveries. Review pages are excluded from indexing. The [local sitemap](http://127.0.0.1:3100/sitemap.xml) contains only Journal URLs and uses public canonical addresses. Social image URLs use the loopback reader. Set `REVIEW_ORIGIN` to its loopback HTTP origin if testing on a different port.
+Do not deploy the review app as the production storefront. Staging still needs separate service configuration and an end-to-end test of real deliveries. Review pages are excluded from indexing. The [local sitemap](http://127.0.0.1:3100/sitemap.xml) combines the storefront, watch inventory and Journal using public canonical addresses. Social image URLs use the loopback reader. Set `REVIEW_ORIGIN` to its loopback HTTP origin if testing on a different port.
 
 ### Published content API
 
@@ -50,7 +50,7 @@ Send server-side GET requests under `/api/storefront/` with `Authorization: Bear
 | `sitemap` | Self-canonical, indexable articles and their topic addresses with modification dates. |
 | `revisions` | Server-only revision identifiers for published JSON. Always read uncached. |
 
-Image references use `/editorial-media/{journal-or-placements}/{slug-or-slot}/{key}`. The review server forwards the final three segments to the authenticated API. Each read verifies that the published record still uses that file. Treat the URLs as temporary review paths. Public asset delivery, merging Journal URLs into the full storefront sitemap and live Cloudflare verification remain separate deployment steps.
+Image references use `/editorial-media/{journal-or-placements}/{slug-or-slot}/{key}`. The review server forwards the final three segments to the authenticated API. Each read verifies that the published record still uses that file. Public asset delivery and live Cloudflare verification remain separate deployment steps.
 
 ### Editorial cache delivery
 
@@ -182,7 +182,11 @@ The private `/preview/journal/sitemap.xml` reads published data on request. It l
 
 ### Storefront integration
 
-Keep these review URLs private. When integrating, use the storefront's public Journal routes and public image delivery for published assets, apply the article indexing setting and redirects, and refresh affected pages on publication changes. Merge the Journal entries into `src/app/sitemap.ts` while preserving the current storefront and inventory URLs. Verify `src/app/robots.ts` and the production sitemap with Engineering before Search Console submission.
+The isolated build adapts the snapshot's `src/app/sitemap.ts` into a helper and serves a single `/sitemap.xml` route. The helper preserves static paths, product slugs and the hidden-watch filter. The route merges the published CMS directory on each request using the current `cms-sitemap` revision. Dates come from the source records. Static routes with no known modification date omit `lastmod`. An unavailable directory or incomplete inventory returns HTTP 503 with a 60-second retry interval. The current inventory feed publishes all eleven shards, including an empty fallback shard.
+
+The map stays flat until adding a row would exceed 50,000 URLs or 50 MiB uncompressed. Then the root lists numbered `/sitemap.xml?part=1` files. The CMS watch picker reads either format. Run `node --test tests/discovery.test.mjs` to check both boundaries, invalid input, public metadata and importer behavior. The deployment workflow currently extracts URLs from the root only. Before crossing either limit, Engineering must update the purge step to follow the parts and verify that the edge cache distinguishes their query strings.
+
+For the storefront handover, keep only one route for `/sitemap.xml`. Move the existing sitemap generator out of the Next.js route tree when adopting the combined route. Keep review and staging blocked from indexing. On the approved public storefront only, use `discovery("public")` from `integration/review/runtime/discovery.ts` with the existing robots rules. It uses the canonical www host, honors article indexing preferences and points to published, versioned images. Confirm those paths return the correct image anonymously and that private assets remain inaccessible. Check the public robots file, sitemap, canonical links, redirects, JSON-LD and response headers with Engineering before submitting the public sitemap in Search Console. Never submit a review or staging URL.
 
 ## Working with photographs
 

@@ -175,6 +175,15 @@ test("Storefront delivery follows publication, revisions, redirects and withdraw
   const revise = (data, draft = false) =>
     api(record + (draft ? "?draft=true" : ""), { token, method: "PATCH", data })
   const route = "journal/" + slug
+  async function publishedMap() {
+    const response = await fetch(viewer + "/sitemap.xml")
+    assert.equal(response.status, 200)
+    assert.equal(response.headers.get("cache-tag"), "cms-sitemap")
+    const xml = await response.text()
+    assert.ok(xml.includes("/watches/"))
+    return xml
+  }
+  if (viewer) assert.ok(!(await publishedMap()).includes(slug))
   await read(route, 404)
   assert.ok(!JSON.stringify(await get("journal")).includes(slug))
   await revise({ ...data, _status: "published" })
@@ -190,6 +199,9 @@ test("Storefront delivery follows publication, revisions, redirects and withdraw
   else assert.equal(featured.selection, "manual")
   assert.ok((await get("categories")).items.some((d) => d.slug === "the-market"))
   const doc = await get(route)
+  const entry = (story) =>
+    "<loc>" + story.seo.url + "</loc><lastmod>" + story.modifiedAt + "</lastmod>"
+  if (viewer) assert.ok((await publishedMap()).includes(entry(doc)))
   assert.equal(doc.content[0].children[0].text, "Journal test paragraph")
   assert.doesNotMatch(
     JSON.stringify(doc),
@@ -201,6 +213,7 @@ test("Storefront delivery follows publication, revisions, redirects and withdraw
   await read(asset.slice(0, -32) + "0".repeat(32), 404)
   await revise({ title: "Private revision", slug: slug + "-next", _status: "draft" }, true)
   assert.deepEqual(await get("revisions"), liveState)
+  if (viewer) assert.ok((await publishedMap()).includes(entry(doc)))
   assert.equal((await get(route)).title, title)
   await read(route + "-next", 404)
   if (viewer) {
@@ -230,6 +243,15 @@ test("Storefront delivery follows publication, revisions, redirects and withdraw
   assert.equal((await read(route, 308)).headers.get("location"), "/" + route + "-next")
   assert.equal((await get(route + "-next")).seo.noIndex, true)
   assert.ok(!JSON.stringify(await get("sitemap")).includes(slug))
+  if (viewer) {
+    assert.ok(!(await publishedMap()).includes(slug))
+    await revise({ noIndex: false, _status: "published" })
+    const currentStory = await get(route + "-next")
+    const xml = await publishedMap()
+    assert.ok(xml.includes(entry(currentStory)))
+    assert.ok(!xml.includes("<loc>" + doc.seo.url + "</loc>"))
+    assert.notEqual(currentStory.modifiedAt, doc.modifiedAt)
+  }
   await read(asset, 404)
   const current = (await get(route + "-next")).cover.src
   await api(record + "/archive", { token, method: "POST" })
@@ -237,6 +259,7 @@ test("Storefront delivery follows publication, revisions, redirects and withdraw
   await read(route + "-next", 404)
   await read(current.replace("/editorial-media/", ""), 404)
   if (viewer) {
+    assert.ok(!(await publishedMap()).includes(slug))
     assert.equal((await fetch(viewer + "/" + route + "-next")).status, 404)
     assert.equal((await fetch(viewer + current)).status, 404)
   }

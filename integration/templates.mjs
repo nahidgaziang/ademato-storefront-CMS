@@ -155,6 +155,32 @@ export function prepareTemplates(snapshot, review) {
     return provider.slice(first, last)
   }
   mkdirSync(join(review, "runtime"), { recursive: true })
+  // Preserve the snapshot's routes and product slug builder. Do not substitute
+  // the request time for a missing last modification date.
+  const sitemap = readFileSync(join(snapshot, "src/app/sitemap.ts"), "utf8").replaceAll(
+    "\r\n",
+    "\n"
+  )
+  const base = sitemap
+    .slice(sitemap.indexOf("import type"))
+    .replace(
+      'import { listWatchItems } from "@/lib/inventory/provider"',
+      'import { listSitemapItems as listWatchItems } from "./r2"'
+    )
+    .replace('process.env.SITE_URL || "https://www.adematowatches.com"', "site")
+    .replaceAll("      lastModified: new Date(),\n", "")
+    .replace("watch.updatedAt || new Date()", "watch.updatedAt")
+  if (
+    !base.includes("listSitemapItems") ||
+    !base.includes("const siteUrl = site") ||
+    !base.includes("buildWatchSlug(") ||
+    base.includes("new Date()")
+  )
+    throw Error("Review the storefront sitemap adapter")
+  writeFileSync(
+    join(review, "runtime/storefront-sitemap.ts"),
+    'import { site } from "../app/catalog"\n' + base
+  )
   // The full public index exceeds the Next.js per-entry cache limit. Keep the
   // upstream mappings and status rules, caching each shard separately.
   const r2 = readFileSync(join(snapshot, "src/lib/inventory/r2-direct.ts"), "utf8").replaceAll(
@@ -181,6 +207,14 @@ async function cachedFetchAll() {
   if (shards.every(items => items === null))
     return fetchJson<WatchIndexEntry[]>("/inventory/_all.json")
   return shards.flatMap(items => items ?? [])
+}
+
+// This feed publishes all eleven shards, including an empty x shard.
+// A missing shard must not silently remove hundreds of URLs from search.
+export async function listSitemapItems() {
+  const shards = await Promise.all(INDEX_SHARDS.map(key => fetchShard(key)))
+  if (!shards.every(Array.isArray)) throw Error("Incomplete sitemap inventory")
+  return shards.flat().filter(entry => !isStolen(entry)).map(indexToWatchListItem)
 }
 
 // There is no inventory webhook in review. Deduplicate detail reads within a

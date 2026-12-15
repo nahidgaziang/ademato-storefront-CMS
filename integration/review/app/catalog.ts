@@ -1,6 +1,7 @@
 import type { Card, ImageData } from "./content"
 
-export const site = "https://www.adematowatches.com"
+import { site } from "../runtime/discovery"
+export { site }
 export type Topic = { name: string; slug: string }
 export type Category = Topic & { tagline?: string | null; subcategories: Topic[] }
 export type MenuCard = Pick<Card, "slug" | "title" | "excerpt" | "cover">

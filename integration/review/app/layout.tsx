@@ -9,11 +9,12 @@ import { RouteProgress } from "@/components/ui/route-progress"
 import { WebsiteMedia } from "./website-image"
 import { directory, menu, placements, withArtwork } from "./content"
 import { site } from "./catalog"
+import { storefront } from "../runtime/discovery"
 
 export const metadata = {
   metadataBase: new URL(site),
   title: "Journal | Ademato",
-  robots: { index: false, follow: false },
+  robots: storefront.robots(),
 }
 export const dynamic = "force-dynamic"
 export default async function Layout({ children }: { children: ReactNode }) {
