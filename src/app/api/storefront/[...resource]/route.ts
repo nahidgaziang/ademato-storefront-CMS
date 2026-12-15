@@ -7,6 +7,7 @@ import { retired, relationshipID } from "../../../../collections/journal"
 import { resolveCopy, journal } from "../../../../seo/defaults"
 import { published } from "../../../../seo/published"
 import { destination } from "../../../../collections/topicPaths"
+import { revisions } from "../../../../cache/publication"
 import { article, card, placement, topics, type Assets } from "../../../../storefront/serialize"
 
 export const dynamic = "force-dynamic"
@@ -238,6 +239,7 @@ async function serve(request: Request, resource: string[]) {
     return missing()
   const payload = await getPayload({ config })
   if (!slug) {
+    if (name === "revisions") return json(await revisions(payload))
     if (name === "journal") return listing(payload, query)
     if (name === "featured") {
       const { lead, menu, selection } = await features(payload)

@@ -1,6 +1,8 @@
 import "server-only"
 import type { Placement } from "./website-image"
 import { cache } from "react"
+import { unstable_cache } from "next/cache"
+import { dataTag, validTag } from "../runtime/policy"
 import type { Category, Topic, MenuCard } from "./catalog"
 import { notFound, permanentRedirect } from "next/navigation"
 
@@ -17,14 +19,41 @@ export async function read(path: string) {
   })
 }
 
+// Read the committed revisions once per render. A delayed webhook or a cache
+// fill racing an unpublish cannot make the next render reuse withdrawn data.
+const revisions = cache(async (): Promise<Record<string, string>> => {
+  const response = await read("revisions")
+  if (!response.ok) throw Error("Publication state unavailable")
+  return response.json()
+})
+
+async function publishedJSON(path: string) {
+  const response = await read(path)
+  if (!response.ok) throw response
+  return response.json()
+}
+
 export async function data<T>(path: string): Promise<T | null> {
-  const response = await read(path).catch(() => null)
-  if (response?.status === 404) notFound()
-  if (response?.status === 308) {
-    const url = response.headers.get("location")
-    if (url && /^\/journal(\/[a-z0-9-]+){0,2}$/.test(url)) permanentRedirect(url)
+  const tag = dataTag(path)
+  try {
+    if (!validTag(tag)) return await publishedJSON(path)
+    const state = await revisions().catch(() => null)
+    if (!state) return await publishedJSON(path)
+    const revision = state[tag] ?? "initial"
+    return await unstable_cache(
+      publishedJSON,
+      ["editorial-v1", process.env.CMS_API_ORIGIN || "http://127.0.0.1:3001", revision],
+      { tags: [tag], revalidate: 120 }
+    )(path)
+  } catch (error) {
+    const response = error instanceof Response ? error : null
+    if (response?.status === 404) notFound()
+    if (response?.status === 308) {
+      const url = response.headers.get("location")
+      if (url && /^\/journal(\/[a-z0-9-]+){0,2}$/.test(url)) permanentRedirect(url)
+    }
+    return null
   }
-  return response?.ok ? response.json().catch(() => null) : null
 }
 
 export type ImageData = {

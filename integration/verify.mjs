@@ -1,5 +1,7 @@
 import assert from "node:assert/strict"
 import { slots } from "../src/placementCatalog.ts"
+import { site, discovery } from "./review/runtime/discovery.ts"
+import { edgeTags, slotsByPage as locations } from "../src/cache/policy.ts"
 const viewer = "http://127.0.0.1:3100"
 const api = "http://127.0.0.1:3001/api/storefront/"
 const key = process.env.STOREFRONT_READ_TOKEN
@@ -25,18 +27,32 @@ async function page(path, expected = 200) {
   const html = await r.text()
   assert.ok(!html.includes(key))
   if (expected !== 200) return r
-  assert.match(r.headers.get("x-robots-tag") || "", /noindex/)
-  assert.doesNotMatch(
-    html,
-    /temporarily unavailable|googletagmanager\.com|connect\.facebook\.net|\/api\/subscribe/
+  assert.deepEqual(
+    r.headers.get("cache-tag")?.split(/,\s*/).sort(),
+    edgeTags(new URL(path, viewer).pathname).sort(),
+    "Cloudflare tags for " + path
   )
+  assert.match(r.headers.get("x-robots-tag") || "", /noindex/)
+  assert.doesNotMatch(html, /temporarily unavailable|googletagmanager\.com|connect\.facebook\.net/)
   return html
 }
 assert.equal((await fetch(api + "journal")).status, 401)
+const icon = await fetch(viewer + "/favicon.ico", { redirect: "error" })
+assert.equal(icon.status, 200)
+assert.deepEqual([...new Uint8Array(await icon.arrayBuffer()).slice(0, 4)], [0, 0, 1, 0])
 const topics = (await get("categories")).items
 const list = await get("journal?curated=1")
 assert.ok(topics.length && list.lead, "Import and publish the Journal before running this check.")
 const home = await page("/journal")
+const robots = await fetch(viewer + "/robots.txt")
+assert.equal(robots.status, 200)
+assert.match(await robots.text(), /^Disallow: \/\s*$/m)
+assert.ok(home.includes('rel="canonical" href="' + site + '/journal"'))
+assert.ok(
+  home.includes(
+    'property="og:image" content="' + viewer + "/editorial-media/placements/journal-lead/"
+  )
+)
 assert.ok(home.includes('href="/journal/' + list.lead.slug + '"'))
 const all = []
 for (let i = 1; i <= Math.max(1, list.totalPages); i++) {
@@ -57,6 +73,8 @@ for (const c of topics) {
     for (let pageNo = 1; ; pageNo++) {
       const listing = await get(query + "&page=" + pageNo)
       const html = await page(path + (pageNo > 1 ? "?page=" + pageNo : ""))
+      const canonical = site + path + (pageNo > 1 ? "?page=" + pageNo : "")
+      assert.ok(html.includes('rel="canonical" href="' + canonical + '"'), path)
       assert.ok(decode(html).includes((sub ?? c).name))
       const main = html.split("<main")[1].split("</main>")[0]
       const links = [...main.matchAll(/href="\/journal\/([a-z0-9-]+)"/g)]
@@ -77,6 +95,19 @@ for (const slug of all) {
   assert.equal(graph[0]["@type"], "BlogPosting")
   assert.equal(graph[0].headline, doc.title)
   assert.equal(graph[0].mainEntityOfPage, doc.seo.canonical)
+  assert.equal(graph[0].datePublished, doc.publishedAt)
+  assert.equal(graph[0].dateModified, doc.modifiedAt)
+  assert.equal(graph[0].author?.name, doc.author ?? undefined)
+  assert.equal(graph[0].publisher.url, site)
+  const live = discovery("public").articleMetadata(doc)
+  assert.deepEqual(live.robots, { index: !doc.seo.noIndex, follow: true })
+  assert.match(html, /name="robots" content="noindex, nofollow"/)
+  if (doc.seo.socialImage) {
+    assert.equal(graph[0].image, viewer + doc.seo.socialImage.src)
+    assert.equal(live.openGraph.images[0].url, site + doc.seo.socialImage.src)
+    assert.ok(html.includes('property="og:image" content="' + graph[0].image + '"'))
+    assert.ok(html.includes('name="twitter:image" content="' + graph[0].image + '"'))
+  }
   assert.equal(graph[1].itemListElement.at(-1).item, doc.seo.url)
   assert.ok(decode(html).includes("<title>" + doc.seo.title + "</title>"), slug)
   assert.ok(decode(html).includes('rel="canonical" href="' + doc.seo.canonical + '"'))
@@ -89,15 +120,55 @@ for (const slug of all) {
   )) {
     const image = await fetch(viewer + src)
     assert.equal(image.status, 200)
+    assert.deepEqual(image.headers.get("cache-tag")?.split(","), edgeTags(src))
     assert.match(image.headers.get("content-type"), /^image\//)
     assert.ok((await image.arrayBuffer()).byteLength > 100)
     covers++
   }
 }
-const map = await page("/sitemap.xml")
+const rootMap = await page("/sitemap.xml")
+const locs = (xml) => [...xml.matchAll(/<loc>([^<]+)<\/loc>/g)].map((m) => m[1])
+const parts = []
+if (rootMap.includes("<sitemapindex ")) {
+  for (const part of locs(rootMap)) {
+    assert.equal(part, site + "/sitemap.xml?part=" + (parts.length + 1))
+    parts.push(await page(part.slice(site.length)))
+  }
+} else parts.push(rootMap)
+for (const part of parts) {
+  assert.ok(part.includes("<urlset ") && part.endsWith("</urlset>"))
+  assert.ok(Buffer.byteLength(part) <= 50 * 1024 * 1024 && locs(part).length <= 50000)
+}
+const map = parts.join("")
+const urls = locs(map)
+const products = urls.filter((url) => url.startsWith(site + "/watches/"))
+assert.ok(products.length)
+assert.equal(new Set(urls).size, urls.length)
 const entries = await get("sitemap")
-assert.equal(map.match(/<loc>/g).length, entries.items.length + 1)
-for (const item of entries.items) assert.ok(map.includes("<loc>" + item.url + "</loc>"))
+const paths = [
+  "",
+  "/shop",
+  "/about",
+  "/contact",
+  "/concierge",
+  "/sell",
+  "/trade",
+  "/authenticity",
+  "/careers",
+  "/faq",
+  "/journal",
+]
+assert.deepEqual(
+  new Set(urls),
+  new Set([
+    ...paths.map((path) => site + path),
+    ...products,
+    ...entries.items.map((item) => item.url),
+  ])
+)
+for (const item of entries.items)
+  assert.ok(map.includes("<loc>" + item.url + "</loc><lastmod>" + item.lastModified + "</lastmod>"))
+for (const part of ["0", "-1", "1&part=1", "99999"]) await page("/sitemap.xml?part=" + part, 404)
 for (const slug of [
   "rolex-daytona-investment-guide",
   "patek-philippe-nautilus-history",
@@ -118,30 +189,6 @@ for (const path of [
   await page(path, 404)
 // Check the catalog against the actual server-rendered templates. The desktop
 // menu is inserted when opened, so its interaction is covered by browser QA.
-const locations = {
-  "/": ["home-hero", "home-network", "home-standard"],
-  "/about": [
-    "about-difference",
-    "journey-1",
-    "journey-2",
-    "journey-3",
-    "journey-4",
-    "team-alex",
-    "team-nathan",
-    "team-ariel",
-    "team-menachem",
-    "team-mark",
-    "team-gabe",
-  ],
-  "/journal": ["journal-lead"],
-  "/wholesale": ["wholesale-hero", "wholesale-portal"],
-  "/shop": ["shop-hero"],
-  "/archive": ["archive-hero"],
-  "/contact": ["contact-hero"],
-  "/authenticity": ["authenticity"],
-  "/careers": ["careers"],
-  "/press": ["press"],
-}
 assert.deepEqual(
   [...Object.values(locations).flat(), "editorial-menu"].sort(),
   slots.map((s) => s.key).sort()
@@ -187,6 +234,7 @@ for (const item of slots) {
     assert.ok(img.src.startsWith("/editorial-media/placements/" + item.key + "/"))
     const file = await fetch(viewer + img.src)
     assert.equal(file.status, 200, item.key)
+    assert.equal(file.headers.get("cache-tag"), "cms-slot-" + item.key)
     assert.match(file.headers.get("cache-control"), /no-store/)
     assert.match(file.headers.get("content-type"), /^image\//)
     assert.ok((await file.arrayBuffer()).byteLength > 100)
@@ -199,7 +247,9 @@ console.log({
   images: covers,
   categories: topics.length,
   subcategories: topics.flatMap((c) => c.subcategories).length,
-  sitemap: entries.items.length + 1,
+  journalUrls: entries.items.length + 1,
+  watchUrls: products.length,
+  sitemap: urls.length,
   redirects: 5,
   missing: 5,
 })

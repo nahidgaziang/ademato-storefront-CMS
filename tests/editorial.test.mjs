@@ -119,6 +119,8 @@ test("Storefront delivery follows publication, revisions, redirects and withdraw
     return res
   }
   const get = async (path) => (await read(path)).json()
+  await read("revisions?draft=true", 400)
+  assert.equal((await fetch(endpoint + "revisions")).status, 401)
   for (const authorization of ["", "Bearer incorrect", "JWT " + token]) {
     assert.equal((await fetch(endpoint + "journal", { headers: { authorization } })).status, 401)
   }
@@ -146,7 +148,7 @@ test("Storefront delivery follows publication, revisions, redirects and withdraw
   const title = "Daylight and the blue dial " + slug
   const cover = await upload(
     token,
-    await sharp({ create: { width: 200, height: 130, channels: 3, background: "#235" } })
+    await sharp({ create: { width: 720, height: 480, channels: 3, background: "#235" } })
       .png()
       .toBuffer(),
     "png"
@@ -173,9 +175,21 @@ test("Storefront delivery follows publication, revisions, redirects and withdraw
   const revise = (data, draft = false) =>
     api(record + (draft ? "?draft=true" : ""), { token, method: "PATCH", data })
   const route = "journal/" + slug
+  async function publishedMap() {
+    const response = await fetch(viewer + "/sitemap.xml")
+    assert.equal(response.status, 200)
+    assert.equal(response.headers.get("cache-tag"), "cms-sitemap")
+    const xml = await response.text()
+    assert.ok(xml.includes("/watches/"))
+    return xml
+  }
+  if (viewer) assert.ok(!(await publishedMap()).includes(slug))
   await read(route, 404)
   assert.ok(!JSON.stringify(await get("journal")).includes(slug))
   await revise({ ...data, _status: "published" })
+  const liveState = await get("revisions")
+  for (const tag of ["cms-post-" + slug, "cms-topic-the-market", "cms-sub-market-updates", "cms-journal", "cms-sitemap"])
+    assert.ok(liveState[tag], tag)
   const cards = await get("journal?category=the-market&subcategory=market-updates&limit=1")
   assert.equal(cards.items[0]?.title, title)
   assert.ok(!("content" in cards.items[0]))
@@ -185,6 +199,9 @@ test("Storefront delivery follows publication, revisions, redirects and withdraw
   else assert.equal(featured.selection, "manual")
   assert.ok((await get("categories")).items.some((d) => d.slug === "the-market"))
   const doc = await get(route)
+  const entry = (story) =>
+    "<loc>" + story.seo.url + "</loc><lastmod>" + story.modifiedAt + "</lastmod>"
+  if (viewer) assert.ok((await publishedMap()).includes(entry(doc)))
   assert.equal(doc.content[0].children[0].text, "Journal test paragraph")
   assert.doesNotMatch(
     JSON.stringify(doc),
@@ -195,6 +212,8 @@ test("Storefront delivery follows publication, revisions, redirects and withdraw
   assert.match((await read(asset)).headers.get("content-type"), /^image\//)
   await read(asset.slice(0, -32) + "0".repeat(32), 404)
   await revise({ title: "Private revision", slug: slug + "-next", _status: "draft" }, true)
+  assert.deepEqual(await get("revisions"), liveState)
+  if (viewer) assert.ok((await publishedMap()).includes(entry(doc)))
   assert.equal((await get(route)).title, title)
   await read(route + "-next", 404)
   if (viewer) {
@@ -207,18 +226,53 @@ test("Storefront delivery follows publication, revisions, redirects and withdraw
       assert.equal(markup.includes("Journal test paragraph"), url !== "/journal")
     }
     assert.equal((await fetch(viewer + doc.cover.src)).status, 200)
+    const small = doc.cover.src + "?w=320"
+    for (let repeat = 0; repeat < 2; repeat++) {
+      const variant = await fetch(viewer + small)
+      assert.equal(variant.status, 200)
+      assert.match(variant.headers.get("cache-control"), /no-store/)
+      assert.equal(variant.headers.get("cache-tag"), "cms-post-" + slug)
+      const meta = await sharp(Buffer.from(await variant.arrayBuffer())).metadata()
+      assert.equal(meta.width, 320)
+      assert.equal(meta.height, 213)
+    }
+    assert.equal((await fetch(viewer + doc.cover.src + "?w=321")).status, 400)
   }
   await revise({ title: "New title", slug: slug + "-next", noIndex: true, _status: "published" })
+  const movedState = await get("revisions")
+  assert.notEqual(movedState["cms-post-" + slug], liveState["cms-post-" + slug])
+  assert.ok(movedState["cms-post-" + slug + "-next"])
+  assert.equal(movedState["cms-placements"], liveState["cms-placements"])
+  if (viewer) {
+    const old = await fetch(viewer + "/" + route, { redirect: "manual" })
+    assert.equal(old.status, 308)
+    const next = await fetch(viewer + "/" + route + "-next")
+    assert.match(await next.text(), /New title/)
+    assert.ok(next.headers.get("cache-tag").split(",").includes("cms-post-" + slug + "-next"))
+    assert.ok(!(await (await fetch(viewer + "/journal")).text()).includes(title))
+  }
   assert.equal((await read(route, 308)).headers.get("location"), "/" + route + "-next")
   assert.equal((await get(route + "-next")).seo.noIndex, true)
   assert.ok(!JSON.stringify(await get("sitemap")).includes(slug))
+  if (viewer) {
+    assert.ok(!(await publishedMap()).includes(slug))
+    await revise({ noIndex: false, _status: "published" })
+    const currentStory = await get(route + "-next")
+    const xml = await publishedMap()
+    assert.ok(xml.includes(entry(currentStory)))
+    assert.ok(!xml.includes("<loc>" + doc.seo.url + "</loc>"))
+    assert.notEqual(currentStory.modifiedAt, doc.modifiedAt)
+  }
   await read(asset, 404)
+  if (viewer) assert.equal((await fetch(viewer + doc.cover.src + "?w=320")).status, 404)
   const current = (await get(route + "-next")).cover.src
   await api(record + "/archive", { token, method: "POST" })
   await read(route, 404)
   await read(route + "-next", 404)
   await read(current.replace("/editorial-media/", ""), 404)
   if (viewer) {
+    assert.ok(!(await publishedMap()).includes(slug))
+    assert.equal((await fetch(viewer + current + "?w=320")).status, 404)
     assert.equal((await fetch(viewer + "/" + route + "-next")).status, 404)
     assert.equal((await fetch(viewer + current)).status, 404)
   }
@@ -330,14 +384,21 @@ test("Editors curate live stories, tables, action buttons and watch links", asyn
     views.push(
       await (await fetch(process.env.STOREFRONT_TEST_ORIGIN + "/journal/" + a.slug)).text()
     )
-  for (const page of views) {
+  for (const [index, page] of views.entries()) {
+    // Staff previews link out. The integrated reader keeps shopping local.
+    const origin = index === 0 ? "https://www.adematowatches.com" : ""
     assert.match(page, /<table/)
-    assert.ok(page.includes('href="https://www.adematowatches.com' + watch + '"'))
-    assert.ok(page.includes('href="https://www.adematowatches.com/shop"'))
+    assert.ok(page.includes('href="' + origin + watch + '"'))
+    assert.ok(page.includes('href="' + origin + '/shop"'))
   }
   await api("posts/" + b.id + "/archive", { token, method: "POST" })
   assert.notEqual((await get("featured")).menu?.slug, b.slug)
   assert.ok(!(await get("journal/" + a.slug)).related.some((item) => item.slug === b.slug))
+  if (process.env.STOREFRONT_TEST_ORIGIN) {
+    const page = await fetch(process.env.STOREFRONT_TEST_ORIGIN + "/journal/" + a.slug)
+    assert.equal(page.status, 200)
+    assert.ok(!(await page.text()).includes('href="/journal/' + b.slug + '"'))
+  }
 })
 
 test("Published SEO, private social images, sitemap visibility and redirect history", async (t) => {

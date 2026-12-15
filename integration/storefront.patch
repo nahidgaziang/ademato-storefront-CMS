@@ -19,7 +19,7 @@ index 3de1128..43e0f45 100644
    AccordionTrigger,
  } from "@/components/ui/accordion"
 -import { SearchOverlay } from "@/components/search-overlay"
-+import { SearchOverlay } from "../app/search"
++import { SearchOverlay } from "@/components/search-overlay"
  import { cn } from "@/lib/utils"
  import { PORTAL_HREF, PORTAL_LABEL } from "@/lib/links"
 -import { journalCategories, categoryHref, subcategoryHref } from "@/lib/journal/categories"
@@ -142,141 +142,6 @@ index 3de1128..43e0f45 100644
                              <Link
                                href="/journal"
                                onClick={() => setIsMobileMenuOpen(false)}
-diff --git a/components/footer.tsx b/components/footer.tsx
-index e9780e0..67b8991 100644
---- a/components/footer.tsx
-+++ b/components/footer.tsx
-@@ -1,11 +1,8 @@
- "use client"
-
--import { useState } from "react"
--import Link from "next/link"
-+import Link from "../app/link"
- import Image from "next/image"
- import { Instagram, Facebook, Shield, Truck, Lock } from "lucide-react"
--import { trackConversion } from "@/lib/analytics/events"
--import { openConsentPreferences } from "@/components/consent-banner"
-
- // Trade-facing only. Consumer entry points (Shop All Watches, Trade-In,
- // Concierge, Shipping, Returns, Warranty) were removed when the footer went
-@@ -49,43 +46,6 @@ const socialLinks = [
- ]
-
- function NewsletterForm() {
--  const [email, setEmail] = useState("")
--  const [isSubmitting, setIsSubmitting] = useState(false)
--  const [success, setSuccess] = useState(false)
--  const [error, setError] = useState("")
--
--  const handleSubmit = async (e: React.FormEvent) => {
--    e.preventDefault()
--    setIsSubmitting(true)
--    setError("")
--
--    try {
--      const response = await fetch("/api/subscribe", {
--        method: "POST",
--        headers: { "Content-Type": "application/json" },
--        body: JSON.stringify({ email: email.trim() }),
--      })
--
--      const data = await response.json()
--
--      if (!response.ok) {
--        throw new Error(data.error || "Failed to subscribe")
--      }
--
--      setSuccess(true)
--      if (!data?.alreadySubscribed) {
--        trackConversion("newsletter_signup")
--      }
--      setEmail("")
--      setTimeout(() => setSuccess(false), 5000)
--    } catch (err) {
--      console.error("[Newsletter] Error:", err)
--      setError("Failed to subscribe. Please try again.")
--    } finally {
--      setIsSubmitting(false)
--    }
--  }
--
-   return (
-     <div>
-       <h2 className="mb-3 font-serif text-[24px] leading-tight font-light lg:text-[28px]">
-@@ -95,48 +55,27 @@ function NewsletterForm() {
-         Insider drops, pricing notes, and market insights delivered to your inbox.
-       </p>
-
--      {success ? (
--        <div
--          role="status"
--          aria-live="polite"
--          className="max-w-md rounded-lg border border-green-500/30 bg-green-500/10 px-4 py-3 font-sans text-[13px] text-green-300"
--        >
--          ✓ Subscribed! Check your email.
--        </div>
--      ) : (
--        <form onSubmit={handleSubmit} className="max-w-md">
-+      <fieldset disabled className="max-w-md">
-           <div className="flex gap-3">
-             <input
-               type="email"
--              value={email}
--              onChange={(e) => setEmail(e.target.value)}
-+
-+
-               placeholder="Enter your email"
-               required
--              disabled={isSubmitting}
--              className="flex-1 rounded-lg border border-[#F7F4EF]/20 bg-[#F7F4EF]/10 px-4 py-3 font-sans text-[14px] text-[#F7F4EF] placeholder:text-[#F7F4EF]/45 focus:border-[#0B2A1E] focus:ring-2 focus:ring-[#0B2A1E]/50 focus:outline-none disabled:opacity-50"
-+
-+              className="min-w-0 flex-1 rounded-lg border border-[#F7F4EF]/20 bg-[#F7F4EF]/10 px-4 py-3 font-sans text-[14px] text-[#F7F4EF] placeholder:text-[#F7F4EF]/45 focus:border-[#0B2A1E] focus:ring-2 focus:ring-[#0B2A1E]/50 focus:outline-none disabled:opacity-50"
-             />
-             <button
-               type="submit"
--              disabled={isSubmitting}
-+
-               className="rounded-lg bg-[#F7F4EF] px-6 py-3 font-sans text-[13px] font-medium tracking-wider text-[#05110C] uppercase transition-colors hover:bg-[#F7F4EF]/90 disabled:opacity-50"
-             >
--              {isSubmitting ? "..." : "Subscribe"}
-+              Subscribe
-             </button>
-           </div>
--          {error && (
--            <p
--              role="alert"
--              aria-live="assertive"
--              className="mt-2 font-sans text-[12px] text-red-400"
--            >
--              {error}
--            </p>
--          )}
--          <p className="mt-3 font-sans text-[12px] text-[#F7F4EF]/50">
--            No spam. Unsubscribe anytime.
--          </p>
--        </form>
--      )}
-+          <p className="mt-3 text-xs text-white/70">Subscriptions are disabled in local review.</p>
-+      </fieldset>
-     </div>
-   )
- }
-@@ -229,15 +168,6 @@ export function Footer() {
-               <p className="font-sans text-[11px] font-light text-[#F7F4EF]/40">
-                 © {new Date().getFullYear()} Ademato. All rights reserved.
-               </p>
--              {/* Consent has to be as easy to withdraw as it was to give
--                  (GDPR Art. 7(3)), so this stays reachable from every page. */}
--              <button
--                type="button"
--                onClick={openConsentPreferences}
--                className="mt-2 cursor-pointer font-sans text-[11px] font-light text-[#F7F4EF]/60 underline-offset-4 transition-colors hover:text-[#F7F4EF] hover:underline"
--              >
--                Cookie preferences
--              </button>
-               {/* Kept at /60 rather than the copyright's /40 so it clears 4.5:1
-                   against the footer. */}
-               <p className="mt-2 font-sans text-[11px] leading-[1.6] font-light text-[#F7F4EF]/60">
 diff --git a/components/journal/post-card.tsx b/components/journal/post-card.tsx
 index afd1607..692652f 100644
 --- a/components/journal/post-card.tsx
@@ -284,7 +149,8 @@ index afd1607..692652f 100644
 @@ -1,14 +1,7 @@
 -import Link from "next/link"
 +import Link from "../../app/link"
- import Image from "next/image"
+-import Image from "next/image"
++import Image from "../../app/journal-image"
 -import type { JournalPost } from "@/lib/journal/posts"
 -
 -function fmtDate(iso: string) {
@@ -299,7 +165,7 @@ index afd1607..692652f 100644
 
  /**
   * The Journal's standard story card — same markup as the index grid, extracted
-@@ -29,18 +22,19 @@ export function JournalPostCard({
+@@ -29,18 +22,21 @@ export function JournalPostCard({
  }) {
    return (
      <Link href={`/journal/${post.slug}`} className="group block">
@@ -310,6 +176,8 @@ index afd1607..692652f 100644
 -          alt={post.title}
 +          src={post.cover.src}
 +          alt={post.cover.alt}
++          width={post.cover.width}
++          height={post.cover.height}
 +          style={position(post.cover)}
            fill
            sizes={imageSizes}

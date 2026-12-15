@@ -73,6 +73,12 @@ try {
       const until = Date.now() + 45000
       while (Date.now() < until && (await status()) !== expected) await wait(1000)
       assert.equal(await status(), expected, "The running CMS must execute scheduled " + type)
+      const viewer = process.env.STOREFRONT_TEST_ORIGIN
+      if (viewer) {
+        assert.match(viewer, /^http:\/\/127\.0\.0\.1:\d+$/)
+        const page = await fetch(viewer + "/journal/" + slug)
+        assert.equal(page.status, expected, "Scheduled " + type + " must reach the storefront")
+      }
       const events = await payload.count({
         collection: "activity",
         where: {

@@ -1,15 +1,16 @@
 import { createElement, Fragment, type ReactNode } from "react"
 import type { Block, ImageData, Story } from "./content"
 import { destination } from "./catalog"
+import JournalImage from "./journal-image"
 function photo(image: ImageData) {
   return (
     <figure className="my-10">
-      <img
+      <JournalImage
         src={image.src}
         alt={image.alt}
         width={image.width}
         height={image.height}
-        loading="lazy"
+        sizes="(min-width: 680px) 640px, calc(100vw - 40px)"
         className="mx-auto h-auto max-w-full rounded-[4px]"
       />
       <figcaption className="mt-3 text-center text-xs text-muted-foreground">

@@ -14,17 +14,43 @@ Use Node.js 24.24.0, npm and a dedicated PostgreSQL database. PostgreSQL 17 is t
 
 ## Isolated storefront review
 
-The isolated app renders the homepage, Journal, About, Wholesale, Authenticity, Careers and Press using the storefront templates and shared styles. Shop, Archive and Contact show their real banners with links to the public services. The review excludes the homepage inventory feed, inventory grids, contact form, analytics, newsletter submission and third-party embeds. The browser retrieves published photographs through a local proxy. The delivery credential stays on the server.
+The review app combines the published CMS with the public storefront templates. It reads current public inventory for arrivals, search, shop, sold archive, watch details and invoices. It needs network access to the public shop and R2 photographs. The CMS delivery credential stays on the server. **Use test details only.** Submission receipts, stock holds, photo uploads and conversion events are simulated locally.
 
-1. Set `STOREFRONT_READ_TOKEN` in the CMS's private `.env` to a fresh 32-byte random lowercase hex value. Generate it separately from `PAYLOAD_SECRET`. Restart the CMS after adding or rotating this key. Missing or malformed keys disable the delivery API.
+1. Set `STOREFRONT_READ_TOKEN` and `CMS_REVALIDATION_SECRET` in the CMS's private `.env` to two independent 32-byte random lowercase hex values. Keep them separate from `PAYLOAD_SECRET`. Set `CMS_REVALIDATE_ORIGIN=http://127.0.0.1:3100` and `CMS_CF_MODE=dry-run`. Run `npm run migrate`, restart the CMS and repeat setup whenever the keys change.
 2. From this CMS directory, run `node --env-file=.env integration/setup.mjs <storefront-path> <new-sibling-directory>`. Use a trusted, clean storefront checkout. The script copies tracked application files and assets without Git history, deployments or environment files. Windows skips the unused image with two vertical bars in its filename. The destination records the source revision. Running setup again against that revision refreshes the review files and server credential. Use a new directory for a different revision.
 3. In the destination directory run `npm ci --legacy-peer-deps`, then `node node_modules/next/dist/bin/next build review --webpack`. Start the reader with `node node_modules/next/dist/bin/next start review -H 127.0.0.1 -p 3100`. Keep the generated environment files private.
-4. Open [the homepage](http://127.0.0.1:3100/) or [the local Journal](http://127.0.0.1:3100/journal). Publish an article in the CMS and refresh the reader. A new draft must leave the published page unchanged. Archive it to withdraw the page. The reader fetches each request without persistent caching and shows an unavailable message if the CMS cannot be reached.
-5. With the Journal and website image catalog imported and both local servers running, return to the CMS directory and run `node --env-file=.env integration/verify.mjs`. This read-only check verifies the 24 catalog entries, published photographs, local fallbacks, articles, topic pages, metadata, Journal sitemap and redirects. Open the desktop Editorial menu in a browser to check its featured photograph.
+4. Open [the homepage](http://127.0.0.1:3100/) or [the local Journal](http://127.0.0.1:3100/journal). Publish an article in the CMS and refresh the reader. A new draft must leave the published page unchanged. Archive it to withdraw the page. The reader verifies the current publication revisions before reusing cached JSON. If that check fails, it reads the published API directly.
+5. With the Journal and website image catalog imported and both local servers running, return to the CMS directory and run `node --env-file=.env integration/verify.mjs`. This read-only check verifies the 24 catalog entries, published photographs, local fallbacks, articles, topic pages, metadata, combined sitemap and redirects. Open the desktop Editorial menu in a browser to check its featured photograph.
 
-The setup command uses `integration/templates.mjs` to prepare presentation components, the three banner sections and local fallback photographs from the snapshot. It refreshes the generated `review/` directory. It applies `integration/storefront.patch` to copies of the header, footer and listing components from the snapshot. A failing patch means those templates need review against that source revision. Make changes in the CMS integration files so they survive a refresh.
+The setup command uses `integration/templates.mjs` to assemble the review routes and `integration/storefront.patch` to adapt the header and Journal components. It resolves the public image origin from a single shop result and saves it in the generated reader's private environment. Keep source changes here in the CMS repository. The sibling directory is generated and should never be committed. The reviewed storefront revision is `3e641c4`.
 
-The supported page routes and all placement image requests stay local. Inventory filters, watch listings, commerce actions and intentional search submissions open the public site. The review pages always request no indexing. The [local sitemap](http://127.0.0.1:3100/sitemap.xml) contains only Journal URLs and uses public canonical addresses. Social image URLs use the loopback reader. Set `REVIEW_ORIGIN` to its loopback HTTP origin if testing on a different port.
+### Engineering review
+
+Use the [staging handover](docs/staging-handover.md) for deployment preparation, acceptance and rollback.
+
+1. From the CMS directory, run `node integration/verify-commerce.mjs <sibling-directory>` against a fresh local build. Add `--forms` to exercise the original submission handlers with synthetic inputs. Run once per fresh test session, since the storefront's rate limits still apply.
+2. Try a model search, shop filters, sorting and Load more. Open available and sold products, then check the relevant invoice or sourcing link. Confirm the selected watch carries through to the invoice. Check both phone and desktop layouts.
+3. Submit a test contact message and newsletter address. The reader logs an operation and a synthetic receipt. Expand **Local review** to see the last simulated conversion. Exercise the cookie preferences link in the footer. The local country endpoint simulates the US, the map is disabled and analytics scripts are excluded. External portal, social, mail and WhatsApp links still lead outside the review site.
+4. Review `integration/review/tsconfig.json` and `runtime/local.ts` together. The app uses the original validators and handlers with local replacements for external writes. Product data comes from the public R2 reader with separate shard caches. There is no private Airtable fallback. The local photo route resizes share images using Sharp. Inventory invalidation, commerce webhooks and sync-worker endpoints are excluded.
+5. Check product links from both Shop and Archive. The reader fetches details once per render and checks the matching record in the listing's cached SKU shard. A sale or reservation in either source blocks invoicing. A missing match, mismatched SKU or hidden record suppresses the detail. This can temporarily hide a newly listed product while the index refreshes. The commerce check samples up to three available watches and three sold watches and verifies their exact link targets.
+6. At 360 and 390 pixels, check that the footer email field and Subscribe button fit without horizontal scrolling. In the CMS Articles list, scroll across the columns and confirm that the title stays visible while inspecting dates and status.
+
+Do not deploy the review app as the production storefront. Staging still needs separate service configuration and an end-to-end test of real deliveries. Review pages are excluded from indexing. The [local sitemap](http://127.0.0.1:3100/sitemap.xml) combines the storefront, watch inventory and Journal using public canonical addresses. Social image URLs use the loopback reader. Set `REVIEW_ORIGIN` to its loopback HTTP origin if testing on a different port.
+
+### Journal performance comparison
+
+See the [mobile and desktop results](docs/journal-performance.md) for the measurements and follow-up work.
+See the [responsive image comparison](docs/journal-optimization.md) for the follow-up benchmarks on the same CMS content.
+
+The comparison uses the snapshot's original Journal templates and images alongside the CMS reader. Both use the same Next.js installation, local fonts, review CSS, noindex policy and simulated location. The reference build disables navigation prefetches in the header and footer because only Journal routes are mounted. The original Journal remains prerendered. The CMS reader renders published data on request. Use the comparison to investigate the complete page experience, including changes in content.
+
+1. Prepare and start the isolated reader as above. In the CMS directory, run `node integration/prepare-baseline.mjs <sibling-directory>` once. It creates a new `journal-reference` directory in that snapshot and refuses to overwrite it.
+2. In the sibling directory run `node node_modules/next/dist/bin/next build journal-reference --webpack`, then `node node_modules/next/dist/bin/next start journal-reference -H 127.0.0.1 -p 3114`.
+3. Install the benchmark tool in a separate temporary directory using `npm install --prefix <tool-directory> --ignore-scripts --no-audit --no-fund lighthouse@13.8.0`. Use a local Chrome installation. Set `CHROME_PATH` to its executable if necessary.
+4. Run `node integration/measure-journal.mjs <tool-directory>` from the CMS directory with ports 3001, 3100 and 3114 available to the running services. Leave the machine idle. The runner checks the site headers and page titles, then measures the Journal and Creating Icons in mobile and desktop profiles. It alternates the order across three rounds, launching a fresh browser for each measurement.
+5. Use the printed temporary directory to inspect individual Lighthouse reports and `results.json`. Keep raw reports private. Compare median performance, SEO, first and largest contentful paint, total blocking time, layout shifts and transferred KiB. Timings are in milliseconds. Check warnings and request failures before accepting results. The planned crawlability failure should remain in local SEO scores.
+
+To compare the same articles before and after a change, keep the previous isolated review build on port 3115, serve the current build on port 3100, and append `--previous` to the benchmark command. Point both review builds at the same local CMS.
 
 ### Published content API
 
@@ -39,8 +65,19 @@ Send server-side GET requests under `/api/storefront/` with `Authorization: Bear
 | `featured` | Lead card in `article`, editorial menu card in `menu` and lead selection mode in `selection` (manual or latest). Cards are null if nothing is published. |
 | `placements` | Published primary images, optional phone overrides, focal coordinates and a flag indicating each slot’s original photograph. |
 | `sitemap` | Self-canonical, indexable articles and their topic addresses with modification dates. |
+| `revisions` | Server-only revision identifiers for published JSON. Always read uncached. |
 
-Image references use `/editorial-media/{journal-or-placements}/{slug-or-slot}/{key}`. The review server forwards the final three segments to the authenticated API. Each read verifies that the published record still uses that file. Treat the URLs as temporary review paths. Public asset delivery, merging Journal URLs into the full storefront sitemap and production cache invalidation remain separate deployment steps.
+Image references use `/editorial-media/{journal-or-placements}/{slug-or-slot}/{key}`. The review server forwards the final three segments to the authenticated API. Each read verifies that the published record still uses that file. Public asset delivery and live Cloudflare verification remain separate deployment steps.
+
+### Editorial cache delivery
+
+The CMS compares public dependencies inside the write transaction and records a revision for each changed tag in `editorial_cache`. This covers scheduled changes, both sides of slug moves, related cards, topic lists, the sitemap, featured selections and the 24 placement owners. The reader uses Next.js data caching for successful published JSON with a 120-second revalidation interval. Preview, images, redirects and errors bypass that cache. Review responses remain private and excluded from indexing.
+
+The CMS polls every two seconds while `CMS_REVALIDATE_ORIGIN` is configured. It sends up to 25 tags to the reader's authenticated `POST /api/revalidate`, then delivers the matching edge tags. A 30-second lease recovers interrupted work. Failures retry with backoff up to 256 seconds. Check pending work with `SELECT tag, attempts, next_attempt FROM editorial_cache WHERE next_attempt IS NOT NULL ORDER BY next_attempt`. A newer revision supersedes an older delivery.
+
+Local review logs the Cloudflare tag list and makes no Cloudflare requests. Use a separate staging zone for live verification. Confirm the zone supports [purge by tag](https://developers.cloudflare.com/cache/how-to/purge-cache/purge-by-tags/), supply `CMS_CF_ZONE_ID` and a zone-scoped Cache Purge token in `CMS_CF_API_TOKEN` on the CMS only, and set `CMS_CF_MODE=live` there. Dry runs are acknowledged and will not replay. Test a fresh edit on staging with a cacheable public page and check an unrelated warm page. Never override private response headers on the review instance.
+
+Before scaling, benchmark the per-write scans of public metadata and the per-render revision map against the expected catalog size. The worker expects a persistent CMS process and a loopback reader. Revisit delivery topology for distributed deployments.
 
 ## Staff workflow
 
@@ -162,7 +199,11 @@ The private `/preview/journal/sitemap.xml` reads published data on request. It l
 
 ### Storefront integration
 
-Keep these review URLs private. When integrating, use the storefront's public Journal routes and public image delivery for published assets, apply the article indexing setting and redirects, and refresh affected pages on publication changes. Merge the Journal entries into `src/app/sitemap.ts` while preserving the current storefront and inventory URLs. Verify `src/app/robots.ts` and the production sitemap with Engineering before Search Console submission.
+The isolated build adapts the snapshot's `src/app/sitemap.ts` into a helper and serves a single `/sitemap.xml` route. The helper preserves static paths, product slugs and the hidden-watch filter. The route merges the published CMS directory on each request using the current `cms-sitemap` revision. Dates come from the source records. Static routes with no known modification date omit `lastmod`. An unavailable directory or incomplete inventory returns HTTP 503 with a 60-second retry interval. The current inventory feed publishes all eleven shards, including an empty fallback shard.
+
+The map stays flat until adding a row would exceed 50,000 URLs or 50 MiB uncompressed. Then the root lists numbered `/sitemap.xml?part=1` files. The CMS watch picker reads either format. Run `node --test tests/discovery.test.mjs` to check both boundaries, invalid input, public metadata and importer behavior. The deployment workflow currently extracts URLs from the root only. Before crossing either limit, Engineering must update the purge step to follow the parts and verify that the edge cache distinguishes their query strings.
+
+For the storefront handover, keep only one route for `/sitemap.xml`. Move the existing sitemap generator out of the Next.js route tree when adopting the combined route. Keep review and staging blocked from indexing. On the approved public storefront only, use `discovery("public")` from `integration/review/runtime/discovery.ts` with the existing robots rules. It uses the canonical www host, honors article indexing preferences and points to published, versioned images. Confirm those paths return the correct image anonymously and that private assets remain inaccessible. Check the public robots file, sitemap, canonical links, redirects, JSON-LD and response headers with Engineering before submitting the public sitemap in Search Console. Never submit a review or staging URL.
 
 ## Working with photographs
 
