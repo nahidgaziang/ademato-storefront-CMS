@@ -1,7 +1,18 @@
 import { site } from "./seo/defaults"
 
+// Reject control characters and backslashes consistently in previews and delivery.
+const unsafeCharacters = /[\p{Cc}\\]/u
+
+export function isEditorialLink(value: unknown): value is string {
+  return (
+    typeof value === "string" &&
+    !unsafeCharacters.test(value) &&
+    /^(https?:\/\/|mailto:|tel:|#|\/(?!\/))/i.test(value)
+  )
+}
+
 export function destination(value: unknown, watch = false) {
-  if (typeof value !== "string" || !value || value.length > 1000 || /[\s\\\x00-\x1f]/.test(value))
+  if (typeof value !== "string" || !value || value.length > 1000 || /\s/.test(value) || unsafeCharacters.test(value))
     return null
   if (!/^(\/(?!\/)|https:\/\/)/i.test(value)) return null
   try {

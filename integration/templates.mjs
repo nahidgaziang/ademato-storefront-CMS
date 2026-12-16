@@ -5,6 +5,20 @@ import { slots } from "../src/placementCatalog.ts"
 // The reviewed snapshot supplies the actual storefront components. Only the
 // approved routes below enter the reader. No worker, webhook or admin routes.
 export function prepareTemplates(snapshot, review) {
+  // These imports and the obsolete consent helper are unused in the pinned
+  // snapshot. Keep the generated copy compatible with strict reader checks.
+  for (const [file, remove, replacement] of [
+    ["components/booking/select-date-time-card.tsx", "useMemo, useState", "useMemo"],
+    ["components/search-overlay.tsx", "Search, X, Loader2", "Search, Loader2"],
+    ["components/shop/shop-top-bar.tsx", /import \{ (Input|Label) \} from "@\/components\/ui\/(input|label)"\r?\n/g, ""],
+    ["lib/airtable/queries.ts", "buildSearchFilter, ", ""],
+    ["lib/consent.ts", /function isSignal\(value: unknown\)[^}]*\}\r?\n/, ""],
+  ]) {
+    const path = join(snapshot, "src", file)
+    const original = readFileSync(path, "utf8")
+    const cleaned = original.replace(remove, replacement)
+    if (cleaned !== original) writeFileSync(path, cleaned)
+  }
   const read = (file) =>
     readFileSync(join(snapshot, "src", file + ".tsx"), "utf8").replaceAll("\r\n", "\n")
   const save = (name, source) => {
@@ -81,7 +95,7 @@ export function prepareTemplates(snapshot, review) {
       const map = source.indexOf("function ShowroomMap()")
       if (map < 0) throw Error("Review the contact map integration")
       source =
-        source.slice(0, map) +
+        source.slice(0, map).replace('import { useThirdPartyAllowed } from "@/lib/use-consent"\n', "") +
         'function ShowroomMap(){return <p className="bg-secondary p-6 text-center text-sm">External map disabled in local review.</p>}'
     }
     save(file, source)
@@ -110,7 +124,7 @@ export function prepareTemplates(snapshot, review) {
     if (route === "watches/[slug]") {
       writeFileSync(
         join(review, file + ".tsx"),
-        read(file).replace(
+        read(file).replace('import { formatPrice } from "@/lib/domain/watch"\n', "").replace(
           "@/components/product/product-info",
           "@review/components/product/product-info"
         )
@@ -140,7 +154,18 @@ export function prepareTemplates(snapshot, review) {
   ]) {
     const file = "app/api/" + route + "/route.ts"
     mkdirSync(dirname(join(review, file)), { recursive: true })
-    copyFileSync(join(snapshot, "src", file), join(review, file))
+    if (route === "leads/[type]") {
+      // Zod 4 requires an explicit record key schema and exposes issues.
+      const source = readFileSync(join(snapshot, "src", file), "utf8").replaceAll("\r\n", "\n")
+      writeFileSync(
+        join(review, file),
+        source
+          .replace("z.record(z.any())", "z.record(z.string(), z.any())")
+          .replace("error.errors", "error.issues")
+          .replace("type LeadInput = z.infer<typeof leadSchema>\n", "")
+          .replace("function GET(\n    request:", "function GET(\n    _request:")
+      )
+    } else copyFileSync(join(snapshot, "src", file), join(review, file))
   }
 
   // Reuse the source's filters and ranking without importing its Airtable fallback.

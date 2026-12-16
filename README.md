@@ -42,7 +42,7 @@ The review app combines the published CMS with the public storefront templates. 
 
 1. Set `STOREFRONT_READ_TOKEN` and `CMS_REVALIDATION_SECRET` in the CMS's private `.env` to two independent 32-byte random lowercase hex values. Keep them separate from `PAYLOAD_SECRET`. Set `CMS_REVALIDATE_ORIGIN=http://127.0.0.1:3100` and `CMS_CF_MODE=dry-run`. Run `npm run migrate`, restart the CMS and repeat setup whenever the keys change.
 2. From this CMS directory, run `node --env-file=.env integration/setup.mjs <storefront-path> <new-sibling-directory>`. Use a trusted, clean storefront checkout. The script copies tracked application files and assets without Git history, deployments or environment files. Windows skips the unused image with two vertical bars in its filename. The destination records the source revision. Running setup again against that revision refreshes the review files and server credential. Use a new directory for a different revision.
-3. In the destination directory run `npm ci --legacy-peer-deps`, then `node node_modules/next/dist/bin/next build review --webpack`. Start the reader with `node node_modules/next/dist/bin/next start review -H 127.0.0.1 -p 3100`. Keep the generated environment files private.
+3. In the destination directory run `npm ci`, `npm run lint`, `npm run typecheck` and `npm run build`. Start the reader with `npm start`. Setup copies the [reader manifest and lockfile](integration/reader) and the shared ESLint configuration. Rerun setup and reinstall after dependency changes. Keep the generated environment files private.
 4. Open [the homepage](http://127.0.0.1:3100/) or [the local Journal](http://127.0.0.1:3100/journal). Publish an article in the CMS and refresh the reader. A new draft must leave the published page unchanged. Archive it to withdraw the page. The reader verifies the current publication revisions before reusing cached JSON. If that check fails, it reads the published API directly.
 5. With the Journal and website image catalog imported and both local servers running, return to the CMS directory and run `node --env-file=.env integration/verify.mjs`. This read-only check verifies the 24 catalog entries, published photographs, local fallbacks, articles, topic pages, metadata, combined sitemap and redirects. Open the desktop Editorial menu in a browser to check its featured photograph.
 
@@ -246,12 +246,13 @@ Local files live in `uploads/` outside the public directory. Only signed-in staf
 
 Keep the test CMS in its own working directory with its own `uploads/` folder matching the test database. For timed jobs, use a migrated loopback database with a name ending in `_test`, imported articles, and the same test configuration as the running worker. Set `CMS_ORIGIN` and `CMS_TEST_ORIGIN` to that test server. Run `npm run payload -- run tests/schedule.ts`. The check queues publication and withdrawal, observes both states through the published API, verifies staff history and removes the temporary article.
 
-Run `npm run typecheck` and `npm run build`. After changing the schema or registered components, run `npm run generate`. For a schema change, also run `npm run payload -- migrate:create descriptive_name`, review the SQL and test it against a disposable database.
+Run `npm run lint`, `npm run typecheck` and `npm run build`. After changing the schema or registered components, run `npm run generate`. For a schema change, also run `npm run payload -- migrate:create descriptive_name`, review the SQL and test it against a disposable database.
 
 For the HTTP tests, start a separate local instance using a migrated test database and its own administrator. Set these environment variables in the test terminal before running `npm test`.
 
 - `CMS_TEST_ORIGIN` must be a loopback HTTP address with an explicit port.
 - `CMS_TEST_ADMIN_EMAIL` and `CMS_TEST_ADMIN_PASSWORD` must belong to that test instance.
+- Provide the same dedicated `CMS_REVALIDATION_SECRET` to the test CMS, reader and test terminal for the authenticated callback test.
 - Set the same dedicated `STOREFRONT_READ_TOKEN` on the test CMS and in the test terminal to run the published delivery test. To check the rendered pages too, start the review reader on a separate port with this test token and `CMS_API_ORIGIN` pointing at the test CMS, then set `STOREFRONT_TEST_ORIGIN` in the test terminal to the reader's loopback URL.
 
 The tests use the starter Journal records and temporary staff accounts, bylines, generated photographs and articles. They check access, category matching, image processing, reference protection, private previews, duplication, archive recovery, publishing and revision history. Never use an operational database for tests.

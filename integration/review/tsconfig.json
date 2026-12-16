@@ -1,6 +1,8 @@
 {
   "extends": "../tsconfig.json",
   "compilerOptions": {
+    "noUnusedLocals": true,
+    "noUnusedParameters": true,
     "paths": {
       "@/lib/inventory/provider": ["./runtime/inventory.ts"],
       "@/lib/inventory/shop": ["./runtime/inventory.ts"],

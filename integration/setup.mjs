@@ -59,26 +59,11 @@ if (!exists) {
 if (!existsSync(join(dest, ".gitignore"))) {
   writeFileSync(join(dest, ".gitignore"), ".env*\n.next/\nnode_modules/\n*.tsbuildinfo\n")
 }
-// Pin the review runtime independently of the storefront snapshot. Keep its
-// manifest and lock in sync without running any lifecycle scripts on setup.
-const runtime = { next: "16.5.1", react: "19.3.1", "react-dom": "19.3.1" }
-const manifest = JSON.parse(readFileSync(join(dest, "package.json"), "utf8"))
-if (Object.entries(runtime).some(([name, version]) => manifest.dependencies[name] !== version)) {
-  const args = [
-    "install",
-    "--package-lock-only",
-    "--save-exact",
-    "--legacy-peer-deps",
-    "--ignore-scripts",
-    "--no-audit",
-    "--no-fund",
-    ...Object.entries(runtime).map(([name, version]) => name + "@" + version),
-  ]
-  if (process.platform === "win32") {
-    execFileSync("cmd.exe", ["/d", "/c", "npm.cmd", ...args], { cwd: dest, stdio: "inherit" })
-  } else execFileSync("npm", args, { cwd: dest, stdio: "inherit" })
-  console.log("Review dependencies updated. Run npm ci --legacy-peer-deps before building.")
+// Install the audited reader graph independently of the source storefront.
+for (const name of ["package.json", "package-lock.json"]) {
+  copyFileSync(join(import.meta.dirname, "reader", name), join(dest, name))
 }
+copyFileSync(join(import.meta.dirname, "../eslint.config.mjs"), join(dest, "eslint.config.mjs"))
 const review = join(dest, "review")
 // Always start from the snapshot's unmodified templates. A mismatched
 // storefront revision must fail here, before any server credentials are copied.

@@ -28,10 +28,13 @@ export default {
           { key: "X-Robots-Tag", value: "noindex, nofollow, noarchive" },
           { key: "Cache-Control", value: "private, no-store" },
           { key: "X-Storefront-Mode", value: "local-review" },
+          { key: "X-Frame-Options", value: "DENY" },
+          { key: "X-Content-Type-Options", value: "nosniff" },
+          { key: "Referrer-Policy", value: "same-origin" },
           {
             key: "Content-Security-Policy",
             value:
-              "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://*.r2.dev https://images.adematowatches.com; connect-src 'self' https://*.r2.dev https://images.adematowatches.com; frame-src 'none'; object-src 'none'; form-action 'self'; base-uri 'self'",
+              "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://*.r2.dev https://images.adematowatches.com; connect-src 'self' https://*.r2.dev https://images.adematowatches.com; frame-ancestors 'none'; frame-src 'none'; object-src 'none'; form-action 'self'; base-uri 'self'",
           },
         ],
       },

@@ -1,7 +1,7 @@
 import { createHash } from "node:crypto"
 import type { Media, Placement, Post } from "../payload-types"
 import { resolveCopy } from "../seo/defaults"
-import { action } from "../editorialLinks"
+import { action, isEditorialLink } from "../editorialLinks"
 import { slots } from "../placementCatalog"
 
 function populated<T>(value: number | T | null | undefined) {
@@ -125,12 +125,7 @@ function blocks(nodes: unknown, photo: ReturnType<typeof photographs>): Block[] 
       const children = blocks(node.children, photo)
       if (type === "link" || type === "autolink") {
         const href = node.fields?.url
-        if (
-          typeof href === "string" &&
-          /^(https?:\/\/|mailto:|tel:|#|\/(?![\/\\]))/i.test(href) &&
-          !/[\x00-\x1f\\]/.test(href)
-        )
-          result.push({ type: "link", href, children })
+        if (isEditorialLink(href)) result.push({ type: "link", href, children })
         else result.push(...children)
       } else if (type === "heading") {
         result.push({ type, tag: /^h[2-6]$/.test(node.tag) ? node.tag : "h2", children })

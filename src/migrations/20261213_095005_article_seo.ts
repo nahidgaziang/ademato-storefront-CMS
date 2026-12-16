@@ -1,6 +1,6 @@
 import { MigrateUpArgs, MigrateDownArgs, sql } from '@payloadcms/db-postgres'
 
-export async function up({ db, payload, req }: MigrateUpArgs): Promise<void> {
+export async function up({ db }: MigrateUpArgs): Promise<void> {
   await db.execute(sql`
    CREATE TABLE "journal_paths" (
     "id" serial PRIMARY KEY NOT NULL,
@@ -58,7 +58,7 @@ export async function up({ db, payload, req }: MigrateUpArgs): Promise<void> {
   CREATE INDEX "payload_locked_documents_rels_journal_paths_id_idx" ON "payload_locked_documents_rels" USING btree ("journal_paths_id");`)
 }
 
-export async function down({ db, payload, req }: MigrateDownArgs): Promise<void> {
+export async function down({ db }: MigrateDownArgs): Promise<void> {
   await db.execute(sql`
   DELETE FROM "payload_locked_documents_rels" WHERE "journal_paths_id" IS NOT NULL;
   ALTER TABLE "posts" DROP CONSTRAINT "posts_social_image_id_media_id_fk";

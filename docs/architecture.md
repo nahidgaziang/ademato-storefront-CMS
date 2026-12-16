@@ -1,6 +1,6 @@
 # Editorial architecture
 
-**Scope** · Reviewed application revision `3c95e55` against storefront `3e641c4`. This describes the isolated implementation. Engineering approval, hosted staging and production cutover are pending.
+**Scope** · Stage 7.2 against storefront `3e641c4`. This describes the isolated implementation. Engineering approval, hosted staging and production cutover are pending.
 
 The CMS owns editorial content and image choices. The storefront owns the page templates, navigation, watch inventory and commerce. An editor can publish to the running reader without a Git change, application build or restart. The original storefront still uses its own content.
 
@@ -27,6 +27,10 @@ The review app reads public inventory and photos, simulates external writes and 
 
 The [CMS configuration](../src/payload.config.ts) uses Payload 3, Next.js 16, React 19, Lexical, Sharp and the PostgreSQL adapter. The tested environment uses Node.js 24.24.0 and PostgreSQL 17. [Package versions](../package.json) and the lockfile define the application build. Schema changes run through [versioned migrations](../src/migrations/index.ts) with automatic schema updates disabled.
 
+The [reader package](../integration/reader/package.json) and [reader lockfile](../integration/reader/package-lock.json) travel with the integration. Setup installs neither packages nor services. It copies those manifests into the generated snapshot for `npm ci`. When upgrading the storefront revision, review changes to its required dependencies, the snapshot transforms and both lockfiles together.
+
+The CMS pins patched transitive dependencies for the Lexical server DOM, Monaco sanitizer and migration tooling. The PostgreSQL adapter uses pg 8.23.1 with query pipelining for operations sharing a transaction. Review each override when upgrading Payload. The [verification plan](testing.md) covers dependency checks, migrations and application behavior.
+
 | Record | Relationships and behavior |
 | --- | --- |
 | [Users](../src/collections/users.ts) and [activity](../src/collections/activity.ts) | A staff identity has one role. Activity records keep the actor, action, time and record identity independently of the source record. Versions retain the article wording. |
@@ -38,6 +42,8 @@ The [CMS configuration](../src/payload.config.ts) uses Payload 3, Next.js 16, Re
 | Jobs and [cache revisions](../src/cache/publication.ts) | Scheduled status changes and downstream invalidation are separate queues. A committed revision identifies the latest public data for a cache tag. |
 
 ## Access and editorial workflow
+
+The [staff request handler](../src/proxy.ts) assigns a fresh script nonce to each admin and preview request. Both the request seen by Next.js and the browser response carry the same policy. Staff pages must remain dynamic and private. Development permits the local refresh connection and script evaluation. The compiled CMS uses nonce-authorized bootstrap scripts and same-origin scripts. The reader retains its own policy for the combination of static and dynamic pages. Both applications deny framing and set `nosniff`.
 
 - The first administrator is provisioned by a private command on an empty user table. Administrators manage accounts, resets and activity history. Registration and password reset by email are disabled. The configured CMS origin controls CORS and CSRF origins. HTTPS enables secure cookies. Sessions use SameSite Lax and an eight-hour token lifetime. Five failed logins trigger a 15-minute lock.
 - Contributors work on their own never-published drafts. Scheduled drafts are locked against contributor edits. Editors and administrators can publish, withdraw, curate and manage the library. Collection access and server hooks enforce the rules. GraphQL is disabled and the generic jobs API denies client operations.

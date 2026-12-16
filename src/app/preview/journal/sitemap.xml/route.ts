@@ -1,6 +1,9 @@
 import { staff, published } from "../../../../seo/published"
 import { journal, resolveCopy } from "../../../../seo/defaults"
 
+// The preview depends on the current staff session and live publication state.
+export const dynamic = "force-dynamic"
+
 const namespace = "http://www.sitemaps.org/schemas/sitemap/0.9"
 const escape = (value: string) =>
   value.replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;")

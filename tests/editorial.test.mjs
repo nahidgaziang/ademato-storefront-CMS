@@ -82,6 +82,29 @@ const content = {
   },
 }
 
+test("Staff pages use fresh nonces and private responses cannot be framed", async () => {
+  const nonces = new Set()
+  for (const path of ["/admin/login", "/admin/login", "/admin/forgot", "/preview/journal", "/api/posts"]) {
+    const response = await fetch(base + path, { redirect: "manual" })
+    const headers = response.headers
+    const policy = headers.get("content-security-policy") ?? ""
+    assert.match(policy, /frame-ancestors 'none'/)
+    assert.equal(headers.get("x-frame-options"), "DENY")
+    assert.equal(headers.get("x-content-type-options"), "nosniff")
+    assert.match(headers.get("cache-control") ?? "", /no-store/)
+    const html = await response.text()
+    if (path.startsWith("/admin/")) {
+      const scripts = policy.split(";").find((value) => value.trim().startsWith("script-src"))
+      assert.ok(scripts)
+      assert.doesNotMatch(scripts, /'unsafe-inline'/)
+      const nonce = scripts.match(/'nonce-([^']+)'/)?.[1]
+      assert.ok(nonce && !nonces.has(nonce))
+      assert.ok(html.includes('nonce="' + nonce + '"'))
+      nonces.add(nonce)
+    }
+  }
+})
+
 test("Password help directs staff to an administrator without offering disabled email resets", async () => {
   const help = await fetch(base + "/admin/forgot", { redirect: "error" })
   assert.equal(help.status, 200)

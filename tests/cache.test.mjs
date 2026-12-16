@@ -10,6 +10,12 @@ test("Reader accepts only authenticated, bounded editorial invalidations", async
   if (!viewer || !key) return t.skip("Set the test reader and its revalidation secret.")
   assert.match(viewer, /^http:\/\/127\.0\.0\.1:\d+$/)
   const url = viewer + "/api/revalidate"
+  const page = await fetch(viewer + "/journal")
+  assert.equal(page.status, 200)
+  assert.equal(page.headers.get("x-content-type-options"), "nosniff")
+  assert.equal(page.headers.get("x-frame-options"), "DENY")
+  assert.match(page.headers.get("content-security-policy") ?? "", /frame-ancestors 'none'/)
+  await page.body?.cancel()
   const post = async (tags, token = key) =>
     (
       await fetch(url, {

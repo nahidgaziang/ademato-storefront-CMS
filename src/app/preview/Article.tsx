@@ -1,7 +1,7 @@
 import { RichText, type JSXConvertersFunction } from "@payloadcms/richtext-lexical/react"
 import type { ReactNode } from "react"
 import type { Media, Post } from "../../payload-types"
-import { action } from "../../editorialLinks"
+import { action, isEditorialLink } from "../../editorialLinks"
 import { site } from "../../seo/defaults"
 function Photograph({
   image,
@@ -39,8 +39,7 @@ function Photograph({
 }
 
 function link(url: unknown, children: ReactNode) {
-  if (typeof url !== "string" || !/^(https?:\/\/|mailto:|tel:|#|\/(?![\/\\]))/i.test(url))
-    return children
+  if (!isEditorialLink(url)) return children
   return (
     <a href={url} target="_blank" rel="noopener noreferrer">
       {children}

@@ -165,6 +165,21 @@ if (process.argv.includes("--forms")) {
   }
   await post("subscribe", { email: "invalid" }, 400)
   await post("subscribe", { email: visitor.email })
+  const price = await post("leads/request-price", { ...visitor, notes: { model: "Review" } }, 200)
+  assert.match(price.leadId, /^review-/)
+  const invalidNotes = await request(
+    "/api/leads/request-price",
+    {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ ...visitor, notes: "Invalid notes" }),
+    },
+    400
+  )
+  const invalid = await invalidNotes.json()
+  assert.equal(invalid.error, "Validation failed")
+  assert.deepEqual(invalid.details[0].path, ["notes"])
+  checks++
   await post("leads/concierge", { ...visitor, requestType: "other", notes: "Isolated form test" })
   await post("leads/concierge", {}, 400)
   // Trade-ins are the visitor's watch. Inventory records can have no model.
