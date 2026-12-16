@@ -65,6 +65,10 @@ export const users = (secure: boolean): CollectionConfig => ({
       type: "select",
       required: true,
       defaultValue: "contributor",
+      admin: {
+        description:
+          "Contributors submit drafts. Editors review and publish. Administrators can also reject submissions, reopen them and manage accounts.",
+      },
       options: [
         { label: "Administrator", value: "administrator" },
         { label: "Editor", value: "editor" },

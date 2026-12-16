@@ -1,14 +1,17 @@
 import { randomUUID } from "node:crypto"
 import { APIError, type Endpoint, type PayloadRequest, type Where } from "payload"
 import { editorial, relationshipID } from "./journal"
+import { locked } from "../review"
+import { reviewState } from "./reviewStore"
 import type { Post } from "../payload-types"
 
-function pendingJobs(id: number): Where {
+export function pendingJobs(id: number): Where {
   return {
     and: [
       { taskSlug: { equals: "schedulePublish" } },
       { "input.doc.relationTo": { equals: "posts" } },
-      { "input.doc.value": { equals: String(id) } },
+      // Payload's drawer and local jobs may store the same JSON ID with different types.
+      { "input.doc.value": { in: [String(id), id] } },
       { completedAt: { exists: false } },
       { hasError: { not_equals: true } },
     ],
@@ -56,7 +59,7 @@ export async function checkWorkflow(req: PayloadRequest, data: Partial<Post>, pr
   }
   if (previous?.archivedAt) throw new APIError("Restore this article before editing it.", 409)
   data.archivedAt = null
-  if (previous && req.user?.role === "contributor") {
+  if (previous?.id && req.user?.role === "contributor") {
     const jobs = await req.payload.count({
       collection: "payload-jobs",
       req,
@@ -88,6 +91,9 @@ function action(name: "copy" | "archive" | "restore"): Endpoint {
       })
       if (!source) throw new APIError("Article not found.", 404)
       if (name === "copy") {
+        const state = source.publishedAt ? undefined : await reviewState(req, id)
+        if (locked(state) || (state && editorial({ req })))
+          throw new APIError("This contribution cannot be duplicated during review.", 409)
         const {
           title,
           slug,

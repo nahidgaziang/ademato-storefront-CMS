@@ -31,6 +31,16 @@ async function api(path, { token, method = "GET", data, expected = [200, 201] } 
 }
 
 const denied = [401, 403, 404]
+async function review(path, token, action, note = "", expected = [200], previous) {
+  const route = path + "/review"
+  const snapshot = previous || (await api(route, { token }))
+  return api(route, {
+    token,
+    method: "POST",
+    expected,
+    data: { action, note, event: snapshot.history[0]?.id, updatedAt: snapshot.updatedAt },
+  })
+}
 async function preview(id, token, expected = 200) {
   const response = await fetch(base + "/preview/" + id, {
     headers: token ? { authorization: "JWT " + token } : {},
@@ -795,6 +805,9 @@ test("Editorial roles, draft ownership and published revisions", async (t) => {
   assert.equal(doc._status, "draft")
   assert.equal(doc.createdBy, author.user.id)
   assert.ok(!doc.author && !doc.publishedAt && !doc.publicationDate)
+  await review(path, author.token, "submitted", "", [400])
+  await api(path + "/review", { expected: denied })
+  await api(path + "/review", { token: other.token, expected: denied })
   assert.match(await preview(articleId, author.token), /Field notes/)
   assert.doesNotMatch(await preview(articleId, null, 404), /Field notes/)
   assert.doesNotMatch(await preview(articleId, other.token, 404), /Field notes/)
@@ -859,19 +872,109 @@ test("Editorial roles, draft ownership and published revisions", async (t) => {
     expected: denied,
   })
   await api(path, { method: "DELETE", token: author.token, expected: denied })
+  const publish = { method: "PATCH", token: editor.token, data: { _status: "published" } }
+  await api(path, { ...publish, expected: [409] })
+  const old = await api(path + "/review", { token: author.token })
+  await api(path + "?draft=true", {
+    method: "PATCH",
+    token: author.token,
+    data: { ...data, author: bylineId, _status: "draft" },
+  })
+  await review(path, author.token, "submitted", "", [409], old)
+  await review(path, author.token, "submitted", "Check the byline")
+  await dashboardStatus(editor.token, articleId, "Pending review")
+  await dashboardStatus(author.token, articleId, "Pending review")
+  const pending = await api(path + "/review", { token: editor.token })
+  assert.equal(pending.history[0].note, "Check the byline")
+  await review(path, author.token, "approved", "", [403])
+  await review(path, editor.token, "rejected", "No", [403])
+  await review(path, admin.token, "rejected", " ", [400])
+  await review(path, admin.token, "rejected", "x".repeat(2001), [400])
+  await review(path, other.token, "approved", "", denied, pending)
+  await review(path, editor.token, "changes", "", [400])
+  await review(path, author.token, "submitted", "", [403])
+  await api(path, { ...publish, expected: [409] })
+  const edit = {
+    method: "PATCH",
+    token: author.token,
+    data: { excerpt: "Revised", _status: "draft" },
+  }
+  await api(path + "?draft=true", { ...edit, expected: [409] })
+  const decisions = await Promise.all(
+    [editor, admin].map(({ token }) =>
+      review(path, token, "changes", "Update the excerpt", [200, 409], pending)
+    )
+  )
+  assert.equal(decisions.filter((response) => response.state === "changes").length, 1)
+  await review(path, admin.token, "approved", "", [409], pending)
+  await dashboardStatus(author.token, articleId, "Changes requested")
+  await api(path + "?draft=true", edit)
+  await review(path, author.token, "submitted")
+  await review(path, admin.token, "rejected", "Outside the brief")
+  await dashboardStatus(author.token, articleId, "Rejected")
+  const rejected = await api(path + "/review", { token: author.token })
+  assert.equal(rejected.history[0].note, "Outside the brief")
+  assert.deepEqual(rejected.actions, [])
+  await dashboardStatus(editor.token, articleId, "Rejected")
+  for (const account of [author, editor, admin])
+    await api(path + "/copy", { method: "POST", token: account.token, expected: [409] })
+  const revisions = await api("posts/versions?where[parent][equals]=" + articleId, {
+    token: editor.token,
+  })
+  await api("posts/versions/" + revisions.docs[0].id, {
+    method: "POST",
+    token: editor.token,
+    expected: [409],
+  })
+  await api(path + "?draft=true", { ...edit, expected: [409] })
+  await api(path, { ...publish, expected: [409] })
+  await review(path, author.token, "submitted", "", [403])
+  await review(path, editor.token, "changes", "Again", [403])
+  await api(path + "/archive", { method: "POST", token: admin.token })
+  await api(path + "/restore", { method: "POST", token: admin.token })
+  await api(path, { ...publish, expected: [409] })
+  await review(path, admin.token, "changes", "Revise the scope")
+  await review(path, author.token, "submitted")
+  await review(path, editor.token, "approved")
+  await dashboardStatus(editor.token, articleId, "Approved")
+  await api(path + "?draft=true", { ...edit, expected: [409] })
+  await api(path, { ...publish, data: { ...publish.data, title: "Swapped" }, expected: [409] })
+  await review(path, admin.token, "rejected", "Hold for next issue")
+  await review(path, admin.token, "changes", "Now in scope")
+  await review(path, author.token, "submitted")
+  await review(path, admin.token, "approved")
   const { doc: live } = await api(path, {
     method: "PATCH",
     token: editor.token,
-    data: { ...data, _status: "published", publishedAt: "2001-01-01T00:00:00.000Z" },
+    data: { _status: "published", publishedAt: "2001-01-01T00:00:00.000Z" },
   })
+  assert.equal(live.excerpt, "Revised")
+  if (process.env.STOREFRONT_READ_TOKEN) {
+    const delivery = await fetch(base + "/api/storefront/journal/" + data.slug, {
+      headers: { Authorization: "Bearer " + process.env.STOREFRONT_READ_TOKEN },
+    })
+    assert.equal(delivery.status, 200)
+    assert.doesNotMatch(
+      await delivery.text(),
+      /Outside the brief|Update the excerpt|Hold for next issue|article_reviews/
+    )
+  }
+  await api(path + "/review", { token: author.token, expected: denied })
   assert.equal(live._status, "published")
   await dashboardStatus(editor.token, articleId, "Published")
   assert.ok(live.publishedAt)
   assert.notEqual(live.publishedAt, "2001-01-01T00:00:00.000Z")
   const events = await api(
-    "activity?where[resource][equals]=posts&where[record][equals]=" + articleId,
+    "activity?where[resource][equals]=posts&where[record][equals]=" + articleId + "&limit=100",
     { token: admin.token }
   )
+  for (const action of ["Pending review", "Changes requested", "Approved", "Rejected"]) {
+    assert.ok(events.docs.some((entry) => entry.action === action))
+  }
+  assert.ok(events.docs.some((entry) =>
+    entry.action === "Rejected" && entry.actor === "administrator #" + admin.user.id
+  ))
+  assert.doesNotMatch(JSON.stringify(events.docs), /Outside the brief|Hold for next issue/)
   assert.ok(
     events.docs.some(
       (entry) => entry.action === "publish" && entry.actor === "editor #" + editor.user.id
@@ -1107,11 +1210,11 @@ test("Media access, image processing, placement and revision protection", async 
   await locked()
   const lookup = async (collection, slug) =>
     (await api(collection + "?where[slug][equals]=" + slug, { token: editor })).docs[0].id
-  const { doc: live } = await api("posts/" + post + "?depth=0", {
+  await api("posts/" + post + "?draft=true&depth=0", {
     method: "PATCH",
     token: editor,
     data: {
-      _status: "published",
+      _status: "draft",
       excerpt: "Photo essay",
       author: await lookup("authors", "ademato-editorial"),
       category: await lookup("categories", "the-market"),
@@ -1120,6 +1223,13 @@ test("Media access, image processing, placement and revision protection", async 
       coverImage: cover.id,
       gallery: [gallery.id],
     },
+  })
+  await review("posts/" + post, contributor, "submitted")
+  await review("posts/" + post, editor, "approved")
+  const { doc: live } = await api("posts/" + post + "?depth=0", {
+    method: "PATCH",
+    token: editor,
+    data: { _status: "published" },
   })
   assert.equal(live._status, "published")
   await locked()

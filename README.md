@@ -107,9 +107,20 @@ Before scaling, benchmark the per-write scans of public metadata and the per-ren
 
 | Role | Access |
 | --- | --- |
-| Administrator | Manage staff accounts, reset passwords, and manage all articles. |
-| Editor | Review and edit articles, publish, withdraw, delete and view revisions. |
-| Contributor | Create and edit their own unpublished drafts. |
+| Administrator | All editor actions, rejection and reopening, account management and activity history. |
+| Editor | Request changes, approve, edit drafts, publish, schedule, withdraw, delete and view revisions. |
+| Contributor | Write, preview, submit and revise their own unpublished drafts. |
+
+### Contributor review
+
+1. Use **Save Draft**. Complete the required fields, including body text. Check the saved preview. Add an optional note and choose **Submit for review** in the sidebar. On a phone scroll below the article body.
+2. Open **Review queue** on the editor or administrator dashboard. Check the saved article and the contributor’s note. **Request changes** requires feedback and unlocks the draft for revision. The writer can find the result in **My submissions**, make changes, save and resubmit.
+3. **Approve** locks the reviewed version. An editor or administrator must still publish it or schedule its release. To revise the copy, request changes and repeat the review.
+4. An administrator can **Reject** a pending or approved article. Give a reason and confirm. The writer can read the decision and history but cannot change or publish the rejected draft. Only an administrator can **Reopen for changes**, with a note. Requesting changes or rejecting an approval cancels pending releases.
+
+Dashboard updates appear when staff return to or refresh the dashboard. There are no email alerts. The queue includes active submissions beyond the eight recent articles. Once published, an article leaves the contributor’s workspace. Editors manage subsequent revisions. Staff-authored articles retain their direct publishing workflow.
+
+Run `npm run migrate` before starting this release. The migration registers existing unpublished contributor drafts for review. Check any previously scheduled contributions before restarting the worker. The private review history follows the article through archive and restore. Permanent deletion removes the notes. The activity log retains decisions and actor IDs.
 
 Use **New article** to write an article. You can save an incomplete draft. Before publishing, supply a title, unique lowercase slug, excerpt, article body, public author, category and matching subcategory. Changing the category clears the subcategory. Saving another draft preserves the published version. The editor keeps up to 50 revisions per article.
 
@@ -244,7 +255,7 @@ Local files live in `uploads/` outside the public directory. Only signed-in staf
 
 ## Verification
 
-Keep the test CMS in its own working directory with its own `uploads/` folder matching the test database. For timed jobs, use a migrated loopback database with a name ending in `_test`, imported articles, and the same test configuration as the running worker. Set `CMS_ORIGIN` and `CMS_TEST_ORIGIN` to that test server. Run `npm run payload -- run tests/schedule.ts`. The check queues publication and withdrawal, observes both states through the published API, verifies staff history and removes the temporary article.
+Keep the test CMS in its own working directory with its own `uploads/` folder matching the test database. For timed jobs, use a migrated loopback database with a name ending in `_test`, imported articles, and the same test configuration as the running worker. Set `CMS_ORIGIN` and `CMS_TEST_ORIGIN` to that test server. Run `npm run payload -- run tests/schedule.ts`. The check verifies the approval requirement, cancellation on rejection, scheduled publication and withdrawal, public delivery and staff history. It removes the temporary article and contributor afterwards.
 
 Run `npm run lint`, `npm run typecheck` and `npm run build`. After changing the schema or registered components, run `npm run generate`. For a schema change, also run `npm run payload -- migrate:create descriptive_name`, review the SQL and test it against a disposable database.
 

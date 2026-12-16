@@ -2,7 +2,7 @@ import { sql, type PostgresAdapter } from "@payloadcms/db-postgres"
 import type { PayloadRequest, Payload } from "payload"
 import { validTag } from "./policy"
 
-async function transaction(req: PayloadRequest) {
+export async function transaction(req: PayloadRequest) {
   const db = req.payload.db as Pick<PostgresAdapter, "sessions">
   const tx = req.transactionID && db.sessions[await req.transactionID]?.db
   if (!tx || !("execute" in tx)) throw Error("Editorial cache requires a transaction")
@@ -98,10 +98,15 @@ async function snapshot(tx: Awaited<ReturnType<typeof transaction>>) {
   return state
 }
 
-export async function beforePublication({ req }: { req: PayloadRequest }) {
+export async function lockEditorial(req: PayloadRequest) {
   const tx = await transaction(req)
   // Serialize editorial snapshots, including scheduler and bulk operations.
   await tx.execute(sql`SELECT pg_advisory_xact_lock(2423, 1)`)
+  return tx
+}
+
+export async function beforePublication({ req }: { req: PayloadRequest }) {
+  const tx = await lockEditorial(req)
   req.context.publicationState = await snapshot(tx)
 }
 

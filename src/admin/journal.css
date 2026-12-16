@@ -264,6 +264,75 @@
 .article-workflow [role="alert"] {
   color: var(--theme-error-600);
 }
+[data-review-lock][readonly] {
+  background: var(--theme-elevation-50);
+  cursor: text;
+}
+[data-review-lock][inert] {
+  opacity: 0.6;
+}
+.review-panel {
+  display: grid;
+  min-width: 0;
+  gap: 0.8rem;
+  padding: 1rem;
+  border: 1px solid var(--theme-elevation-200);
+  border-radius: 5px;
+  overflow-wrap: anywhere;
+  background: var(--theme-elevation-50);
+}
+.review-panel label,
+.review-panel textarea {
+  display: block;
+  width: 100%;
+  min-width: 0;
+}
+.review-panel textarea {
+  margin-top: 0.5rem;
+  resize: vertical;
+  background: var(--theme-input-bg);
+  color: inherit;
+  border: 1px solid var(--theme-elevation-300);
+  padding: 0.65rem;
+  font: inherit;
+  border-radius: 4px;
+}
+.review-panel summary {
+  cursor: pointer;
+}
+.review-panel article {
+  margin-top: 0.8rem;
+}
+.review-panel article p,
+.review-panel blockquote {
+  white-space: pre-wrap;
+}
+.review-panel blockquote {
+  border-left: 3px solid var(--theme-elevation-400);
+  padding-left: 0.75rem;
+  margin: 0;
+}
+.review-panel button {
+  flex: 1 0 auto;
+  min-height: 42px;
+}
+.review-panel button:is([data-action="approved"], [data-action="submitted"]) {
+  background: #184c40;
+  color: white;
+}
+.review-panel button[data-action="rejected"] {
+  color: var(--theme-error-650);
+  border-color: var(--theme-error-450);
+}
+.journal [data-review="submitted"] .journal-status::before {
+  background: #bb862d;
+}
+.journal [data-review="approved"] .journal-status::before {
+  background: #35846c;
+}
+.journal [data-review="rejected"] .journal-status::before {
+  background: var(--theme-error-550);
+}
 
 /* Keep the article identity visible while staff scroll to the remaining
    columns. Keep native sorting, selection and column customization. */

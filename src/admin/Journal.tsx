@@ -1,6 +1,8 @@
 import Link from "next/link"
 import type { PayloadRequest } from "payload"
 import { scheduledArticles } from "../collections/workflow"
+import { reviewQueue } from "../collections/reviewStore"
+import { reviewLabels } from "../review"
 import "./journal.css"
 
 export function Wordmark() {
@@ -46,7 +48,12 @@ export async function Dashboard({
   const path = "/admin/collections/posts"
   const own = req.user.role === "contributor"
   const ids = feed.docs.map(({ id }) => id)
-  const scheduled = await scheduledArticles(req, ids)
+  const reviews = await reviewQueue(req, ids)
+  const queue = reviews.filter(({ state }) => own || state === "submitted" || state === "approved")
+  const states = new Map(reviews.map((item) => [item.id, item.state]))
+  const scheduled = await scheduledArticles(req, [
+    ...new Set([...ids, ...queue.map(({ id }) => id)]),
+  ])
   // First publication is retained after withdrawal, so check the current live rows.
   const live = new Set<number>()
   if (!own && ids.length) {
@@ -65,6 +72,8 @@ export async function Dashboard({
   function status(article: (typeof feed.docs)[number]) {
     if (article.archivedAt) return "Archived"
     const pending = scheduled.has(article.id)
+    const state = states.get(article.id)
+    if (state && !pending) return reviewLabels[state]
     if (!live.has(article.id)) return pending ? "Scheduled" : "Draft"
     const label = article._status === "draft" ? "Published · unpublished changes" : "Published"
     return pending ? label + " · scheduled" : label
@@ -85,6 +94,30 @@ export async function Dashboard({
           </Link>
         </nav>
       </header>
+      {queue.length > 0 && (
+        <section aria-label="Article reviews">
+          <div className="journal-heading">
+            <h2>
+              {own ? "My submissions" : "Review queue"} ({queue.length})
+            </h2>
+          </div>
+          <ul>
+            {queue.map(({ id, title, state, at }) => (
+              <li key={id} data-review={state}>
+                <Link href={path + "/" + id}>
+                  <strong>{title || "Untitled article"}</strong>
+                  <span className="journal-status">
+                    {scheduled.has(id) ? "Scheduled" : reviewLabels[state]}
+                  </span>
+                  <time dateTime={new Date(at).toISOString()}>
+                    {dateFormat.format(new Date(at))} UTC
+                  </time>
+                </Link>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
       <div className="journal-heading">
         <h2>Recent articles</h2>
         <Link href={path}>View all ({feed.totalDocs})</Link>

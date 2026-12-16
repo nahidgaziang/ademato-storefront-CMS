@@ -1,7 +1,9 @@
 import { APIError, type Access, type CollectionConfig } from "payload"
 import { checkPath, editorial, importing, importKey, relationshipID, slugField } from "./journal"
 import { articleImages } from "./articleImages"
-import { articleActions, checkWorkflow } from "./workflow"
+import { articleActions, checkWorkflow, pendingJobs } from "./workflow"
+import { guardReview, reviews } from "./reviews"
+import { startReview } from "./reviewStore"
 import { checkCanonical, seoFields } from "./seo"
 import { slugFromTitle } from "../seo/defaults"
 import { validateActions } from "./blocks"
@@ -22,7 +24,7 @@ export const posts: CollectionConfig = {
   slug: "posts",
   labels: { singular: "Article", plural: "Articles" },
   disableDuplicate: true,
-  endpoints: articleActions,
+  endpoints: [...articleActions, ...reviews],
   admin: {
     group: "Journal",
     useAsTitle: "title",
@@ -73,6 +75,8 @@ export const posts: CollectionConfig = {
         const { user } = req
         if (!user) throw new APIError("Sign in to edit an article.", 403)
         await checkWorkflow(req, data, originalDoc)
+        if (operation === "update" && !req.context.archiveAction)
+          await guardReview(req, data, originalDoc)
         if (user.role === "contributor") {
           if (
             data._status === "published" ||
@@ -134,7 +138,8 @@ export const posts: CollectionConfig = {
       },
     ],
     afterChange: [
-      async ({ doc, req }) => {
+      async ({ doc, req, operation }) => {
+        if (operation === "create") await startReview(req, doc.id)
         if (doc._status !== "published" || !doc.slug) return
         const where = { slug: { equals: doc.slug } }
         const exists = await req.payload.count({
@@ -156,6 +161,9 @@ export const posts: CollectionConfig = {
     ],
     beforeDelete: [
       async ({ id, req }) => {
+        await req.payload.db.deleteMany({
+          collection: "payload-jobs", req, where: pendingJobs(Number(id)),
+        })
         await req.payload.delete({
           collection: "journal-paths",
           req,

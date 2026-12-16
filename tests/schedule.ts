@@ -1,7 +1,10 @@
 import assert from "node:assert/strict"
 import { randomUUID } from "node:crypto"
 import { setTimeout as wait } from "node:timers/promises"
-import { getPayload } from "payload"
+import { createLocalReq, getAccessResults, getPayload } from "payload"
+import { scheduleArticle } from "../src/admin/schedule"
+import { reviews } from "../src/collections/reviews"
+import { pendingJobs } from "../src/collections/workflow"
 import config from "../src/payload.config"
 
 const database = new URL(process.env.DATABASE_URL || "")
@@ -32,67 +35,126 @@ try {
   assert(user && source)
   const { category, subcategory, author, content, excerpt } = source
   const slug = "scheduled-" + randomUUID()
-  const doc = await payload.create({
-    collection: "posts",
+  const writer = await payload.create({
+    collection: "users",
     user,
     overrideAccess: false,
-    draft: true,
-    depth: 0,
-    data: {
-      slug,
-      title: "Scheduled publishing check",
-      category,
-      subcategory,
-      author,
-      content,
-      excerpt,
-      _status: "draft",
-    },
+    data: { email: randomUUID() + "@example.invalid", password: randomUUID(), role: "contributor" },
   })
   try {
-    const status = async () =>
-      (
-        await fetch(origin + "/api/storefront/journal/" + slug, {
-          headers: { Authorization: "Bearer " + process.env.STOREFRONT_READ_TOKEN },
-          redirect: "manual",
+    const doc = await payload.create({
+      collection: "posts",
+      user: writer,
+      overrideAccess: false,
+      draft: true,
+      depth: 0,
+      data: {
+        slug,
+        title: "Scheduled publishing check",
+        category,
+        subcategory,
+        author,
+        content,
+        excerpt,
+        _status: "draft",
+      },
+    })
+    try {
+      const status = async () =>
+        (
+          await fetch(origin + "/api/storefront/journal/" + slug, {
+            headers: { Authorization: "Bearer " + process.env.STOREFRONT_READ_TOKEN },
+            redirect: "manual",
+          })
+        ).status
+      assert.equal(await status(), 404)
+      const decide = async (action: string) => {
+        const req = await createLocalReq({ user: action === "submitted" ? writer : user }, payload)
+        req.routeParams = { id: doc.id }
+        const current = await (await reviews[0].handler(req)).json()
+        req.json = async () => ({
+          action,
+          note: "Schedule check",
+          event: current.history[0].id,
+          updatedAt: current.updatedAt,
         })
-      ).status
-    assert.equal(await status(), 404)
-    for (const type of ["publish", "unpublish"] as const) {
-      const expected = type === "publish" ? 200 : 404
+        const response = await reviews[1].handler(req)
+        assert.equal(response.status, 200)
+      }
+      const schedule = async (type: "publish" | "unpublish", delay: number) => {
+        const req = await createLocalReq({ user }, payload)
+        return scheduleArticle({
+          type,
+          date: new Date(Date.now() + delay),
+          doc: { relationTo: "posts", value: String(doc.id) },
+          req,
+          permissions: await getAccessResults({ req }),
+          cookies: new Map(),
+          importMap: {},
+        })
+      }
+      const countJobs = async () =>
+        (
+          await payload.count({
+            collection: "payload-jobs",
+            where: pendingJobs(doc.id),
+          })
+        ).totalDocs
+      await decide("submitted")
+      assert.match(JSON.stringify(await schedule("publish", 60000)), /Approve this contribution/)
+      assert.equal(await countJobs(), 0)
+      await decide("approved")
+      const scheduled = await schedule("publish", 60000)
+      assert.equal("error" in Object(scheduled), false, JSON.stringify(scheduled))
+      assert.equal(await countJobs(), 1)
       await payload.jobs.queue({
         task: "schedulePublish",
-        waitUntil: new Date(Date.now() + 3000),
+        waitUntil: new Date(Date.now() + 90000),
         input: {
-          type,
+          type: "publish",
           doc: { relationTo: "posts", value: doc.id },
           user: { relationTo: "users", value: user.id },
         },
       })
-      assert.notEqual(await status(), expected)
-      const until = Date.now() + 45000
-      while (Date.now() < until && (await status()) !== expected) await wait(1000)
-      assert.equal(await status(), expected, "The running CMS must execute scheduled " + type)
-      const viewer = process.env.STOREFRONT_TEST_ORIGIN
-      if (viewer) {
-        assert.match(viewer, /^http:\/\/127\.0\.0\.1:\d+$/)
-        const page = await fetch(viewer + "/journal/" + slug)
-        assert.equal(page.status, expected, "Scheduled " + type + " must reach the storefront")
+      assert.equal(await countJobs(), 2)
+      await decide("rejected")
+      assert.equal(await countJobs(), 0)
+      assert.equal(await status(), 404)
+      console.log("Verified review gate and cancellation on rejection")
+      await decide("changes")
+      await decide("submitted")
+      await decide("approved")
+      for (const type of ["publish", "unpublish"] as const) {
+        const expected = type === "publish" ? 200 : 404
+        await schedule(type, 3000)
+        assert.equal(await countJobs(), 1)
+        assert.notEqual(await status(), expected)
+        const until = Date.now() + 45000
+        while (Date.now() < until && (await status()) !== expected) await wait(1000)
+        assert.equal(await status(), expected, "The running CMS must execute scheduled " + type)
+        const viewer = process.env.STOREFRONT_TEST_ORIGIN
+        if (viewer) {
+          assert.match(viewer, /^http:\/\/127\.0\.0\.1:\d+$/)
+          const page = await fetch(viewer + "/journal/" + slug)
+          assert.equal(page.status, expected, "Scheduled " + type + " must reach the storefront")
+        }
+        const events = await payload.count({
+          collection: "activity",
+          where: {
+            resource: { equals: "posts" },
+            record: { equals: String(doc.id) },
+            actor: { equals: "administrator #" + user.id },
+            action: { equals: type },
+          },
+        })
+        assert.equal(events.totalDocs, 1)
+        console.log("Verified scheduled", type, "and actor history")
       }
-      const events = await payload.count({
-        collection: "activity",
-        where: {
-          resource: { equals: "posts" },
-          record: { equals: String(doc.id) },
-          actor: { equals: "administrator #" + user.id },
-          action: { equals: type },
-        },
-      })
-      assert.equal(events.totalDocs, 1)
-      console.log("Verified scheduled", type, "and actor history")
+    } finally {
+      await payload.delete({ collection: "posts", id: doc.id, user, overrideAccess: false })
     }
   } finally {
-    await payload.delete({ collection: "posts", id: doc.id, user, overrideAccess: false })
+    await payload.delete({ collection: "users", id: writer.id, user, overrideAccess: false })
   }
 } finally {
   await payload.destroy()

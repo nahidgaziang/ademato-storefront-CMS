@@ -25,6 +25,9 @@ Have an editorial tester use the [staff guide](staff-guide.md) independently. Us
 | Action | Expected evidence |
 | --- | --- |
 | Contributor saves a draft, switches categories quickly and opens preview | Matching subcategories persist after reload. Unrelated contributors and signed-out visitors cannot read the draft or preview. Publication is unavailable to the contributor. |
+| Contributor submits, editor returns with feedback and writer resubmits | Review queue and My submissions show the correct state. Returned drafts unlock. Pending submissions cannot change or go live. |
+| Administrator rejects, then reopens with a reason | Contributor sees the reason. Only an administrator can reopen. Rejection cancels pending releases and survives archive and restore. |
+| Editor approves, then publishes or schedules the reviewed copy | Approval alone keeps the article private. Stale decisions and changed publication requests fail. Public responses exclude review notes. |
 | Editor adds a cover, gallery, table, quotation, watch link, button and internal link | Saved preview follows storefront typography and crops. One H1, a logical heading sequence and readable table on a phone. Invalid links and duplicate slugs produce actionable errors. |
 | Editor reviews search and social defaults, then publishes | A new URL works directly without a rebuild. Inspect server-rendered HTML, related stories, Journal, category, subcategory, sitemap and article metadata. Cards omit full article bodies. |
 | Save an edit as a draft, then publish a changed slug | The prior publication stays visible until publish. The old path redirects directly to the new one with 308. Check the five legacy redirects and a missing path. |
