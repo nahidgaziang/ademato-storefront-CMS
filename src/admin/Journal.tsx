@@ -54,6 +54,24 @@ export async function Dashboard({
   const scheduled = await scheduledArticles(req, [
     ...new Set([...ids, ...queue.map(({ id }) => id)]),
   ])
+  const groups = own
+    ? [
+        { label: "Changes requested", rows: queue.filter((r) => r.state === "changes") },
+        { label: "My submissions", rows: queue.filter((r) => r.state !== "changes") },
+      ]
+    : [
+        { label: "Pending review", rows: queue.filter((r) => r.state === "submitted") },
+        {
+          label: "Ready to publish",
+          rows: queue.filter((r) => r.state === "approved" && !scheduled.has(r.id)),
+        },
+        {
+          label: "Scheduled",
+          rows: queue.filter((r) => r.state === "approved" && scheduled.has(r.id)),
+        },
+      ]
+  const queued = new Set(queue.map(({ id }) => id))
+  const recent = feed.docs.filter(({ id }) => !queued.has(id))
   // First publication is retained after withdrawal, so check the current live rows.
   const live = new Set<number>()
   if (!own && ids.length) {
@@ -82,44 +100,50 @@ export async function Dashboard({
     <main className="journal">
       <header>
         <div>
-          <span className="journal-label">Ademato Watches</span>
+          <span className="journal-label">Ademato Editorial</span>
           <h1>{own ? "My drafts" : "Journal"}</h1>
         </div>
         <nav className="journal-actions" aria-label="Editorial tools">
+          <Link href={path}>Articles</Link>
+          <Link href="/admin/collections/media">Media library</Link>
           {!own && <Link href="/admin/globals/featured">Featured articles</Link>}
           {!own && <Link href="/admin/collections/placements">Website images</Link>}
           {!own && <Link href="/preview/journal">Journal SEO</Link>}
+          {req.user.role === "administrator" && <Link href="/admin/collections/users">Users</Link>}
           <Link className="journal-create" href={path + "/create"}>
             New article <span aria-hidden="true">+</span>
           </Link>
         </nav>
       </header>
-      {queue.length > 0 && (
-        <section aria-label="Article reviews">
-          <div className="journal-heading">
-            <h2>
-              {own ? "My submissions" : "Review queue"} ({queue.length})
-            </h2>
-          </div>
-          <ul>
-            {queue.map(({ id, title, state, at }) => (
-              <li key={id} data-review={state}>
-                <Link href={path + "/" + id}>
-                  <strong>{title || "Untitled article"}</strong>
-                  <span className="journal-status">
-                    {scheduled.has(id) ? "Scheduled" : reviewLabels[state]}
-                  </span>
-                  <time dateTime={new Date(at).toISOString()}>
-                    {dateFormat.format(new Date(at))} UTC
-                  </time>
-                </Link>
-              </li>
-            ))}
-          </ul>
-        </section>
+      {groups.map(
+        ({ label, rows }) =>
+          rows.length > 0 && (
+            <section key={label} aria-label={label}>
+              <div className="journal-heading">
+                <h2>
+                  {label} <span className="journal-count">{rows.length}</span>
+                </h2>
+              </div>
+              <ul>
+                {rows.map(({ id, title, state, at }) => (
+                  <li key={id} data-review={state}>
+                    <Link href={path + "/" + id}>
+                      <strong>{title || "Untitled article"}</strong>
+                      <span className="journal-status">
+                        {scheduled.has(id) ? "Scheduled" : reviewLabels[state]}
+                      </span>
+                      <time dateTime={new Date(at).toISOString()}>
+                        {dateFormat.format(new Date(at))} UTC
+                      </time>
+                    </Link>
+                  </li>
+                ))}
+              </ul>
+            </section>
+          )
       )}
       <div className="journal-heading">
-        <h2>Recent articles</h2>
+        <h2>{own ? "Other drafts" : "Recent articles"}</h2>
         <Link href={path}>View all ({feed.totalDocs})</Link>
       </div>
       {feed.docs.length === 0 ? (
@@ -129,8 +153,13 @@ export async function Dashboard({
         </div>
       ) : (
         <ul>
-          {feed.docs.map((article) => (
-            <li key={article.id} data-live={live.has(article.id)}>
+          {!recent.length && <li>All recent articles are listed above.</li>}
+          {recent.map((article) => (
+            <li
+              key={article.id}
+              data-live={live.has(article.id)}
+              data-review={states.get(article.id)}
+            >
               <Link href={path + "/" + article.id}>
                 <strong>{article.title || "Untitled article"}</strong>
                 <span className="journal-status">{status(article)}</span>

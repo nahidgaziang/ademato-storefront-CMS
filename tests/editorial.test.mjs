@@ -823,6 +823,17 @@ test("Editorial roles, draft ownership and published revisions", async (t) => {
   })
   assert.equal(assigned.author, bylineId)
   assert.equal(assigned.subcategory, topic.id)
+  const checkSlug = (token, slug, id, expected = [200]) =>
+    api("posts/check-slug", { method: "POST", token, data: { slug, id }, expected })
+  await checkSlug(null, data.slug, undefined, denied)
+  await checkSlug(author.token, "Not a slug", undefined, [400])
+  await checkSlug(other.token, data.slug, articleId, denied)
+  assert.deepEqual(await checkSlug(author.token, data.slug, articleId), { available: true })
+  assert.deepEqual(await checkSlug(editor.token, data.slug, articleId), { available: true })
+  assert.deepEqual(await checkSlug(other.token, "fresh-" + randomUUID()), { available: true })
+  for (const slug of [data.slug, category.slug, "rolex-daytona-investment-guide"]) {
+    assert.deepEqual(await checkSlug(other.token, slug), { available: false })
+  }
   await dashboardStatus(editor.token, articleId, "Draft")
   await api(path + "?draft=true", {
     method: "PATCH",
@@ -884,6 +895,18 @@ test("Editorial roles, draft ownership and published revisions", async (t) => {
   await review(path, author.token, "submitted", "Check the byline")
   await dashboardStatus(editor.token, articleId, "Pending review")
   await dashboardStatus(author.token, articleId, "Pending review")
+  const list = async (token, state) => {
+    const page = await fetch(base + "/admin/collections/posts?review=" + state, {
+      headers: { authorization: "JWT " + token },
+    })
+    assert.equal(page.status, 200)
+    return (await page.text()).split("<tbody>")[1]?.split("</tbody>")[0] || ""
+  }
+  const row = 'data-id="' + articleId + '"'
+  const submitted = await list(editor.token, "submitted")
+  assert.ok(submitted.includes(row) && submitted.includes("Pending review"))
+  assert.ok(!(await list(other.token, "submitted")).includes(row))
+  assert.ok(!(await list(editor.token, "approved")).includes(row))
   const pending = await api(path + "/review", { token: editor.token })
   assert.equal(pending.history[0].note, "Check the byline")
   await review(path, author.token, "approved", "", [403])
@@ -912,6 +935,8 @@ test("Editorial roles, draft ownership and published revisions", async (t) => {
   await review(path, author.token, "submitted")
   await review(path, admin.token, "rejected", "Outside the brief")
   await dashboardStatus(author.token, articleId, "Rejected")
+  assert.ok((await list(author.token, "rejected")).includes(row))
+  assert.ok(!(await list(editor.token, "submitted")).includes(row))
   const rejected = await api(path + "/review", { token: author.token })
   assert.equal(rejected.history[0].note, "Outside the brief")
   assert.deepEqual(rejected.actions, [])

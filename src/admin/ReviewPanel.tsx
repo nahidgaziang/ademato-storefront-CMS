@@ -80,7 +80,7 @@ export function ReviewPanel({ review }: { review: ReturnType<typeof useReview> }
       for (const control of controls) {
         if (
           control.closest(".article-workflow, [data-review-lock]") ||
-          control.matches("button[aria-expanded]")
+          control.matches("button.collapsible__toggle")
         )
           continue
         control.dataset.reviewLock = "true"
@@ -115,6 +115,7 @@ export function ReviewPanel({ review }: { review: ReturnType<typeof useReview> }
   if (review.error) return <p role="alert">{review.error}</p>
   if (!data || !current) return null
   const { actions, history, updatedAt } = data
+  const canReject = actions.includes("rejected")
   const stale = Boolean(initialData?.updatedAt && initialData.updatedAt !== updatedAt)
   async function decide(action: Decision) {
     if (!current) return
@@ -146,7 +147,13 @@ export function ReviewPanel({ review }: { review: ReturnType<typeof useReview> }
     }
   }
   return (
-    <section ref={panel} className="review-panel" aria-label="Editorial review" data-state={state}>
+    <section
+      ref={panel}
+      tabIndex={-1}
+      className="review-panel"
+      aria-label="Editorial review"
+      data-state={state}
+    >
       <strong>{state ? reviewLabels[state] : "Editorial review"}</strong>
       {state && !initialData?.archivedAt && (
         <p className="article-hint">
@@ -159,7 +166,9 @@ export function ReviewPanel({ review }: { review: ReturnType<typeof useReview> }
               changes: actions.length
                 ? "Save your revisions, then submit again for review."
                 : "Waiting for the contributor to revise and resubmit.",
-              approved: "Only the approved version can be published. Request changes to revise it.",
+              approved: actions.length
+                ? "Publish this version or request changes to revise it."
+                : "An editor or administrator can now publish this version.",
               rejected: "This article is closed. An administrator can reopen it for revision.",
             }[state]
           }
@@ -191,15 +200,23 @@ export function ReviewPanel({ review }: { review: ReturnType<typeof useReview> }
               disabled={busy}
               onChange={(event) => setNote(event.target.value)}
               placeholder={
-                actions.includes("changes")
-                  ? "Give a reason for changes or rejection"
-                  : "Optional message for the reviewer"
+                state === "rejected"
+                  ? "Explain why this article is being reopened"
+                  : actions.includes("changes")
+                    ? canReject
+                      ? "Give a reason for changes or rejection"
+                      : "Give a reason when requesting changes"
+                    : "Optional message for the reviewer"
               }
             />
           </label>
           {stale && <p role="alert">This article changed. Reload before reviewing it.</p>}
           {state === "approved" && (
-            <p>Returning or rejecting this version cancels scheduled publication.</p>
+            <p>
+              {canReject
+                ? "Requesting changes or rejecting cancels scheduled publication."
+                : "Requesting changes cancels scheduled publication."}
+            </p>
           )}
           <div>
             {actions.map((action) => (

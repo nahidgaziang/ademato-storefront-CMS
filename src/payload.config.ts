@@ -7,7 +7,7 @@ import {
   BlocksFeature,
   EXPERIMENTAL_TableFeature,
 } from "@payloadcms/richtext-lexical"
-import { buildConfig } from "payload"
+import { buildConfig, type CollectionConfig } from "payload"
 import sharp from "sharp"
 import { media, maxUploadBytes } from "./collections/media"
 import { users } from "./collections/users"
@@ -36,6 +36,33 @@ if (
   throw new Error("Use HTTPS for non-local CMS_ORIGIN")
 }
 
+function editorialAdmin(collection: CollectionConfig): CollectionConfig {
+  const { admin } = collection
+  const components = admin?.components
+  const edit = components?.edit
+  return {
+    ...collection,
+    admin: {
+      ...admin,
+      hideAPIURL: true,
+      components: {
+        ...components,
+        beforeListTable: [
+          ...(components?.beforeListTable ?? []),
+          "/admin/EditorialControls#MobileList",
+        ],
+        edit: {
+          ...edit,
+          beforeDocumentControls: [
+            "/admin/EditorialControls#CreationHeading",
+            ...(edit?.beforeDocumentControls ?? []),
+          ],
+        },
+      },
+    },
+  }
+}
+
 export default buildConfig({
   secret,
   serverURL: origin.origin,
@@ -61,7 +88,7 @@ export default buildConfig({
   db: postgresAdapter({ pool, push: false }),
   sharp,
   upload: { limits: { fileSize: maxUploadBytes, files: 1 }, abortOnLimit: true },
-  globals: [featured],
+  globals: [{ ...featured, admin: { ...featured.admin, hideAPIURL: true } }],
   collections: [
     activity,
     topicPaths,
@@ -73,7 +100,7 @@ export default buildConfig({
     audited(authors),
     audited(categories),
     audited(subcategories),
-  ],
+  ].map(editorialAdmin),
   editor: lexicalEditor({
     features: ({ defaultFeatures }) => [
       ...defaultFeatures.filter(

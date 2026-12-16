@@ -113,12 +113,12 @@ Before scaling, benchmark the per-write scans of public metadata and the per-ren
 
 ### Contributor review
 
-1. Use **Save Draft**. Complete the required fields, including body text. Check the saved preview. Add an optional note and choose **Submit for review** in the sidebar. On a phone scroll below the article body.
-2. Open **Review queue** on the editor or administrator dashboard. Check the saved article and the contributor’s note. **Request changes** requires feedback and unlocks the draft for revision. The writer can find the result in **My submissions**, make changes, save and resubmit.
-3. **Approve** locks the reviewed version. An editor or administrator must still publish it or schedule its release. To revise the copy, request changes and repeat the review.
+1. Use **Save Draft**. Complete the required fields, including body text. Check the saved preview. Select **Review options** at the top of the saved draft to jump to the panel. Add an optional note and choose **Submit for review**.
+2. Open **Pending review** on the editor or administrator dashboard. Check the saved article and the contributor’s note. **Request changes** requires feedback and unlocks the draft for revision. The writer can find the result under **Changes requested**, make changes, save and resubmit.
+3. **Approve** locks the reviewed version and moves it to **Ready to publish**. An editor or administrator must still publish it or schedule its release. To revise the copy, request changes and repeat the review.
 4. An administrator can **Reject** a pending or approved article. Give a reason and confirm. The writer can read the decision and history but cannot change or publish the rejected draft. Only an administrator can **Reopen for changes**, with a note. Requesting changes or rejecting an approval cancels pending releases.
 
-Dashboard updates appear when staff return to or refresh the dashboard. There are no email alerts. The queue includes active submissions beyond the eight recent articles. Once published, an article leaves the contributor’s workspace. Editors manage subsequent revisions. Staff-authored articles retain their direct publishing workflow.
+Dashboard updates appear when staff return to or refresh the dashboard. There are no email alerts. The queues include active submissions beyond the eight recent articles. Filter the Articles list by **Review status** to find a specific decision. Once published, an article leaves the contributor’s workspace. Editors manage subsequent revisions. Staff-authored articles retain their direct publishing workflow.
 
 Run `npm run migrate` before starting this release. The migration registers existing unpublished contributor drafts for review. Check any previously scheduled contributions before restarting the worker. The private review history follows the article through archive and restore. Permanent deletion removes the notes. The activity log retains decisions and actor IDs.
 

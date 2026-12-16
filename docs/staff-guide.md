@@ -6,9 +6,9 @@ Sign in with your own staff account at the dashboard address supplied by your ad
 
 ### Choose the right account
 
-- **Contributors** write and preview their own drafts. They can use existing photographs and bylines. Give an editor the saved article title for review.
-- **Editors** can publish, schedule, manage photographs and update the Journal. Once an article is scheduled or has been published, ask an editor to make changes.
-- **Administrators** also manage accounts and activity history. Contact one for a password reset. Five failed sign-in attempts lock the account for 15 minutes.
+- **Contributors** write and preview their own drafts. They can use existing photographs and bylines. Choose **Submit for review** on a saved draft. Track it in **My submissions** or **Changes requested** on the dashboard.
+- **Editors** can request revisions, approve, publish, schedule, manage photographs and update the Journal. Once an article is scheduled or has been published, ask an editor to make changes.
+- **Administrators** can also reject and reopen submissions, manage accounts and check activity history. Contact one for a password reset. Five failed sign-in attempts lock the account for 15 minutes.
 
 ### Start a draft
 
@@ -24,6 +24,17 @@ Ask an editor to open **Journal** and check **Authors**, **Categories** or **Sub
 > **Two automatic details**
 >
 > **Created by** records your staff account. **Published date** normally appears on first publication. Neither needs to be filled in to save a draft.
+
+## Submit and review an article
+
+1. Complete the title, slug, excerpt, body, author, category and subcategory. Resolve any address warning. Save the draft and open **Preview saved article**.
+2. Contributors can use the shortcut at the top to jump to the review panel, add an optional note and select **Submit for review**. The saved version locks while reviewers decide.
+3. Editors and administrators open **Pending review** on their dashboard. The status shortcut jumps to the note, history and actions. Expand **Search and social sharing (SEO)** to check the locked copy. To request revisions, explain what to change and choose **Request changes**.
+4. The writer can open **Changes requested**, read the note, edit, save and submit again. Refresh the dashboard to see new decisions. The CMS does not send email notifications.
+5. **Approve** moves the article to **Ready to publish**. An editor or administrator must still publish or schedule it. Ask for changes before revising approved text.
+6. An administrator may instead give a reason and confirm **Reject**. Rejection closes the draft. Only an administrator can select **Reopen for changes** with a note. Requesting changes or rejecting a scheduled contribution cancels its release.
+
+In **Articles**, use **Review status** to find contributions by decision. **Draft** means the article has not been published or has changes awaiting publication. **Review** shows the editorial decision separately. A dash means there is no active contribution to review. After publication, editors manage updates.
 
 ## Shape the story
 
@@ -49,7 +60,7 @@ Editors can select up to two other published stories in **Related articles**. Ar
 
 > **Starting from an older article**
 >
-> Save first, then choose **Duplicate**. The new draft has its own address and history but shares the photographs. Check the title, slug and search settings before publishing.
+> On an eligible article, save first, then choose **Duplicate**. Locked contributions cannot be duplicated. The new draft has its own address and history but shares the photographs. Check the title, slug and search settings before publishing.
 
 ## Prepare photographs
 

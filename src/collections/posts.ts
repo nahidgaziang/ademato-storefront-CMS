@@ -3,7 +3,8 @@ import { checkPath, editorial, importing, importKey, relationshipID, slugField }
 import { articleImages } from "./articleImages"
 import { articleActions, checkWorkflow, pendingJobs } from "./workflow"
 import { guardReview, reviews } from "./reviews"
-import { startReview } from "./reviewStore"
+import { reviewFilter, reviewQueue, startReview } from "./reviewStore"
+import { slugCheck } from "./slugCheck"
 import { checkCanonical, seoFields } from "./seo"
 import { slugFromTitle } from "../seo/defaults"
 import { validateActions } from "./blocks"
@@ -24,18 +25,29 @@ export const posts: CollectionConfig = {
   slug: "posts",
   labels: { singular: "Article", plural: "Articles" },
   disableDuplicate: true,
-  endpoints: [...articleActions, ...reviews],
+  endpoints: [slugCheck, ...articleActions, ...reviews],
   admin: {
     group: "Journal",
     useAsTitle: "title",
+    baseFilter: ({ req }) => reviewFilter(req),
     components: {
+      beforeListTable: ["/admin/EditorialControls#ReviewFilter"],
       edit: {
+        beforeDocumentControls: ["/admin/EditorialControls#ReviewShortcut"],
         PublishButton: "/admin/PublishingControls#Publish",
         SaveDraftButton: "/admin/PublishingControls#SaveDraft",
         UnpublishButton: "/admin/PublishingControls#Unpublish",
       },
     },
-    defaultColumns: ["title", "_status", "author", "category", "archivedAt", "updatedAt"],
+    defaultColumns: [
+      "title",
+      "workflow",
+      "_status",
+      "author",
+      "category",
+      "archivedAt",
+      "updatedAt",
+    ],
   },
   access: {
     create: ({ req }) => Boolean(req.user),
@@ -50,6 +62,21 @@ export const posts: CollectionConfig = {
     maxPerDoc: 50,
   },
   hooks: {
+    afterOperation: [
+      async ({ operation, args, result, req }) => {
+        // Only enrich the authorized admin list page, never public reads or stored versions.
+        if (operation !== "find" || !args.includeLockStatus || !req.user || !result.docs.length)
+          return result
+        const rows = await reviewQueue(
+          req,
+          result.docs.map((doc) => Number(doc.id)),
+          "list"
+        )
+        const states = new Map(rows.map(({ id, state }) => [id, state]))
+        for (const doc of result.docs) doc.workflow = states.get(Number(doc.id))
+        return result
+      },
+    ],
     beforeValidate: [
       ({ data, originalDoc }) => {
         if (data?._status === "published" && !data.slug && !originalDoc?.slug) {
@@ -162,7 +189,9 @@ export const posts: CollectionConfig = {
     beforeDelete: [
       async ({ id, req }) => {
         await req.payload.db.deleteMany({
-          collection: "payload-jobs", req, where: pendingJobs(Number(id)),
+          collection: "payload-jobs",
+          req,
+          where: pendingJobs(Number(id)),
         })
         await req.payload.delete({
           collection: "journal-paths",
@@ -186,7 +215,15 @@ export const posts: CollectionConfig = {
     {
       name: "workflow",
       type: "ui",
-      admin: { position: "sidebar", components: { Field: "/admin/ArticleActions#ArticleActions" } },
+      label: "Review",
+      admin: {
+        position: "sidebar",
+        disableListColumn: false,
+        components: {
+          Field: "/admin/ArticleActions#ArticleActions",
+          Cell: "/admin/EditorialControls#ReviewCell",
+        },
+      },
     },
     {
       name: "archivedAt",
@@ -205,7 +242,7 @@ export const posts: CollectionConfig = {
       access: { create: editorial, update: editorial },
     },
     { name: "title", type: "text", required: true, maxLength: 160 },
-    slugField(),
+    { ...slugField(), admin: { components: { Description: "/admin/SlugCheck#SlugHint" } } },
     { name: "excerpt", type: "textarea", required: true, maxLength: 400 },
     {
       name: "coverImage",
