@@ -1,6 +1,8 @@
-# Ademato Editorial
+# Ademato Editorial CMS
 
-Standalone CMS for evaluating the Journal workflow. It runs on Next.js, Payload and PostgreSQL. Publishing updates only the local CMS and isolated reader. The optional watch search refresh reads the public sitemap. No inventory or production credentials are needed.
+Ademato Editorial lets staff publish Journal articles, manage 24 website image placements and control search and social metadata. The CMS runs on Next.js, Payload and PostgreSQL. A separate storefront renders published content using the existing Ademato templates.
+
+**Release status** · Isolated review. Publishing updates the connected reader without a rebuild. The original storefront and inventory sync remain independent. Hosted acceptance and production approval are pending.
 
 ## Documentation
 
@@ -10,8 +12,19 @@ Standalone CMS for evaluating the Journal workflow. It runs on Next.js, Payload 
 | Developers | [Architecture and publication flow](docs/architecture.md) and [local setup](#local-setup) |
 | Reviewers | [Local QA results and limits](docs/acceptance-qa.md) and [Engineering acceptance checklist](docs/engineering-review.md) |
 | Platform and release owners | [Staging configuration, operations and rollback](docs/staging-handover.md) |
+| Maintainers | [Change workflow](CONTRIBUTING.md), [test plan](docs/testing.md) and [security policy](SECURITY.md) |
 
-The review build uses loopback connections and simulated customer submissions. Hosted acceptance and production approval remain pending.
+## Repository layout
+
+| Path | Purpose |
+| --- | --- |
+| [src](src) | Staff interface, editorial models, access controls, published API, cache delivery and migrations |
+| [integration](integration) | Snapshot setup, storefront components, isolated routes and verification tools |
+| [scripts](scripts) | Administrator setup, content migration and watch link indexing |
+| [tests](tests) | Domain checks, HTTP workflows and scheduled publication verification |
+| [docs](docs) | Staff training, technical decisions, QA evidence and release procedures |
+
+For a first review, [start the CMS](#local-setup), [import the Journal](#import-the-existing-journal), [initialize website images](#initialize-website-images) and [connect the isolated storefront](#isolated-storefront-review). Use a separate installation for tests that change data.
 
 ## Local setup
 
