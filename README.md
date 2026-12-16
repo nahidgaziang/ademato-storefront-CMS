@@ -2,6 +2,17 @@
 
 Standalone CMS for evaluating the Journal workflow. It runs on Next.js, Payload and PostgreSQL. Publishing updates only the local CMS and isolated reader. The optional watch search refresh reads the public sitemap. No inventory or production credentials are needed.
 
+## Documentation
+
+| Audience | Start here |
+| --- | --- |
+| Editorial and marketing | [Staff guide](docs/staff-guide.md) for articles, photographs, search, scheduling and recovery |
+| Developers | [Architecture and publication flow](docs/architecture.md) and [local setup](#local-setup) |
+| Reviewers | [Local QA results and limits](docs/acceptance-qa.md) and [Engineering acceptance checklist](docs/engineering-review.md) |
+| Platform and release owners | [Staging configuration, operations and rollback](docs/staging-handover.md) |
+
+The review build uses loopback connections and simulated customer submissions. Hosted acceptance and production approval remain pending.
+
 ## Local setup
 
 Use Node.js 24.24.0, npm and a dedicated PostgreSQL database. PostgreSQL 17 is the tested version. Give the CMS role permission to create tables in its own database. Do not use a database superuser.
@@ -182,7 +193,7 @@ The command copies the approved AVIF originals into private storage, checks thei
 - The queue uses the latest saved revision when the event runs. Contributors cannot change scheduled drafts. Editors should recheck the preview after editing a scheduled article. The scheduling account must still have permission when the job runs.
 - **Archive** withdraws an article and cancels scheduled changes. The dashboard marks it as archived. In **Articles**, filter by **Archived** to find it. **Restore draft** returns it to editing without publishing it or reinstating old schedules.
 
-The local Next.js server starts the Payload queue on startup and checks for due events every 15 seconds. Keep the CMS and PostgreSQL running for timely publication. Overdue events are processed after restart. Check the server logs for failed jobs. A production deployment needs a persistent worker or a separate scheduled runner. Publishing here only changes the standalone CMS.
+The local Next.js server starts the Payload queue on startup and checks for due events every 15 seconds. Keep the CMS and PostgreSQL running for timely publication. Overdue events are processed after restart. Check the server logs for failed jobs. A production deployment needs a persistent worker or a separate scheduled runner. Publications appear in the connected isolated reader.
 
 ## Search and social sharing
 
@@ -216,7 +227,7 @@ The image detail screen shows article, revision and website usage. Where replace
 
 Sharp generates WebP previews (320 × 240), Journal thumbnails (1200 × 900), covers (1600 × 1200), editorial cards (1600 × 1067), desktop headers (1920 × 1080) and mobile headers (1080 × 1440). Inline AVIF images keep the original proportions within 1600 × 1600. Smaller sources may omit larger crops. Start with a photograph of at least 1920 × 1440 to cover every placement.
 
-Local files live in `uploads/` outside the public directory. Only signed-in staff can download them. Back up that directory with PostgreSQL. This instance has no R2 credentials and does not change storefront images or inventory sync.
+Local files live in `uploads/` outside the public directory. Only signed-in staff can download private library files. Back up that directory with PostgreSQL. The isolated reader serves images attached to published content. Editorial uploads leave the original storefront assets and inventory sync unchanged.
 
 ## Verification
 
