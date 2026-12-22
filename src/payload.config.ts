@@ -9,7 +9,12 @@ import {
   BlocksFeature,
   EXPERIMENTAL_TableFeature,
 } from "@payloadcms/richtext-lexical"
-import { buildConfig, type AfterErrorHook, type CollectionConfig } from "payload"
+import {
+  buildConfig,
+  type AfterErrorHook,
+  type CollectionConfig,
+  type PayloadRequest,
+} from "payload"
 import sharp from "sharp"
 import { media, maxUploadBytes } from "./collections/media"
 import { users } from "./collections/users"
@@ -21,6 +26,7 @@ import { activity, audited } from "./collections/activity"
 import { topicPaths } from "./collections/topicPaths"
 import { editorialBlocks } from "./collections/blocks"
 import { authors, categories, subcategories } from "./collections/journal"
+import { isWritableLink, linkMessage } from "./editorialLinks"
 
 const secret = process.env.PAYLOAD_SECRET
 const database = process.env.DATABASE_URL
@@ -76,6 +82,8 @@ const fieldErrors: AfterErrorHook = ({ error }) => {
     response: { errors: [{ name: error.name, message: error.message, data: { errors } }] },
   }
 }
+
+type LinkOptions = { req: PayloadRequest; siblingData: { linkType?: unknown } }
 
 // The storefront sets paragraphs flush left and has no checklist style. Offer only
 // what readers will see, and leave indentation to nested lists.
@@ -144,8 +152,26 @@ export default buildConfig({
         enabledCollections: ["posts"],
         fields: ({ defaultFields }) =>
           defaultFields.map((field) =>
-            "name" in field && field.name === "doc" && field.type === "relationship"
-              ? { ...field, label: "Choose a published article", filterOptions: liveArticles }
+            "name" in field && field.name === "url" && field.type === "text"
+              ? {
+                  ...field,
+                  // Payload's own hook encodes valid addresses such as /shop?q=a+b beyond use.
+                  hooks: {},
+                  validate: (value: unknown, { req, siblingData }: LinkOptions) =>
+                    req.context.withdrawing === true ||
+                    siblingData.linkType === "internal" ||
+                    isWritableLink(value) ||
+                    linkMessage,
+                }
+              : "name" in field && field.name === "doc" && field.type === "relationship"
+              ? {
+                  ...field,
+                  label: "Choose a published article",
+                  filterOptions: liveArticles,
+                  // Payload would also apply the filter when an article is unpublished, and a
+                  // withdrawn target would keep it live. The posts hooks check each link instead.
+                  validate: (value: unknown) => !!value || "Choose a published article.",
+                }
               : field
           ),
       }),

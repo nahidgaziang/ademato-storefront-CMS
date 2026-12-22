@@ -56,13 +56,11 @@ export function useSlugCheck(): Availability {
   return result?.key === key ? result.status : "checking"
 }
 
-// Follow the title until someone edits the address or the article goes live.
-function useSlugFromTitle() {
-  const { initialData } = useDocumentInfo()
-  const title = useFormFields(([fields]) => fields.title?.value as string | undefined)
+// Follow the title until someone edits the address or it becomes public.
+function useSlugFrom(source: "title" | "name", published: boolean) {
+  const title = useFormFields(([fields]) => fields[source]?.value as string | undefined)
   const { value: slug, setValue } = useField<string>({ path: "slug" })
   const previous = useRef(title)
-  const published = Boolean(initialData?.publishedAt)
   useEffect(() => {
     const before = previous.current
     if (before === title) return
@@ -73,11 +71,19 @@ function useSlugFromTitle() {
 }
 
 export function SlugHint() {
-  useSlugFromTitle()
+  const { initialData } = useDocumentInfo()
+  useSlugFrom("title", Boolean(initialData?.publishedAt))
   const status = useSlugCheck()
   return (
     <p className="slug-hint" data-check={status} role="status">
       {messages[status]}
     </p>
   )
+}
+
+// Renaming a saved author or topic never moves its address.
+export function NameSlugHint() {
+  const { id } = useDocumentInfo()
+  useSlugFrom("name", Boolean(id))
+  return <p className="slug-hint">{messages.empty}</p>
 }

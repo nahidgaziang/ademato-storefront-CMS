@@ -81,25 +81,66 @@ try {
         const response = await reviews[1].handler(req)
         assert.equal(response.status, 200)
       }
-      const schedule = async (type: "publish" | "unpublish", delay: number) => {
+      const schedule = async (type: "publish" | "unpublish", delay: number, id = doc.id) => {
         const req = await createLocalReq({ user }, payload)
         return scheduleArticle({
           type,
           date: new Date(Date.now() + delay),
-          doc: { relationTo: "posts", value: String(doc.id) },
+          doc: { relationTo: "posts", value: String(id) },
           req,
           permissions: await getAccessResults({ req }),
           cookies: new Map(),
           importMap: {},
         })
       }
-      const countJobs = async () =>
+      const countJobs = async (id = doc.id) =>
         (
           await payload.count({
             collection: "payload-jobs",
-            where: pendingJobs(doc.id),
+            where: pendingJobs(id),
           })
         ).totalDocs
+      // A release must not fail later, when nobody is watching.
+      const linked = await payload.create({
+        collection: "posts",
+        user,
+        overrideAccess: false,
+        draft: true,
+        depth: 0,
+        data: {
+          slug: slug + "-linked",
+          title: "Scheduled link check",
+          category,
+          subcategory,
+          author,
+          excerpt,
+          content: {
+            root: {
+              type: "root",
+              version: 1,
+              indent: 0,
+              direction: "ltr",
+              format: "",
+              children: [
+                {
+                  type: "link",
+                  version: 3,
+                  fields: { linkType: "internal", doc: { relationTo: "posts", value: doc.id } },
+                  children: [{ type: "text", version: 1, text: "coming soon" }],
+                },
+              ],
+            },
+          },
+          _status: "draft",
+        },
+      })
+      try {
+        const refusal = await schedule("publish", 60000, linked.id)
+        assert.match(JSON.stringify(refusal), /“coming soon” points to an article that is not published/)
+        assert.equal(await countJobs(linked.id), 0)
+      } finally {
+        await payload.delete({ collection: "posts", id: linked.id, user, overrideAccess: false })
+      }
       await decide("submitted")
       assert.match(JSON.stringify(await schedule("publish", 60000)), /Approve this contribution/)
       assert.equal(await countJobs(), 0)

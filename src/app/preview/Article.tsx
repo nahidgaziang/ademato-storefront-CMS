@@ -82,7 +82,7 @@ const converters: JSXConvertersFunction = ({ defaultConverters }) => ({
   ...defaultConverters,
   blocks: { callToAction: button, watchLink: button },
   table: ({ node, nodesToJSX }) => (
-    <div className="journal-table">
+    <div className="journal-table" role="region" aria-label="Table" tabIndex={0}>
       <table>
         <tbody>{nodesToJSX({ nodes: node.children })}</tbody>
       </table>
@@ -128,7 +128,7 @@ export function Article({ doc }: { doc: Post }) {
     new Intl.DateTimeFormat("en-US", { dateStyle: "long", timeZone: "UTC" }).format(
       new Date(published)
     )
-  const chosen = doc.readingMinutes && doc.readingMinutes > 0 ? doc.readingMinutes : 0
+  const chosen = Math.max(0, Math.round(doc.readingMinutes ?? 0))
   const minutes = chosen || Math.max(1, Math.ceil(words(doc.content?.root) / 220))
   return (
     <>

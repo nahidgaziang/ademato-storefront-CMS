@@ -1,3 +1,4 @@
+import { isDeepStrictEqual } from "node:util"
 import {
   APIError,
   ValidationError,
@@ -5,6 +6,7 @@ import {
   type CollectionConfig,
   type PayloadRequest,
 } from "payload"
+import { relationship, textarea } from "payload/shared"
 import {
   checkPath,
   editorial,
@@ -21,7 +23,8 @@ import { reviewFilter, reviewQueue, startReview } from "./reviewStore"
 import { slugCheck } from "./slugCheck"
 import { checkCanonical, seoFields } from "./seo"
 import { slugFromTitle } from "../seo/defaults"
-import { validateActions, validateLinks } from "./blocks"
+import { requireLiveLinks, validateActions, validateLinks } from "./blocks"
+import { minutesMessage, validMinutes } from "./readingTime"
 import { liveArticles, requirePublished } from "./curation"
 
 const staffOrOwnDraft: Access = ({ req: { user } }) => {
@@ -35,11 +38,14 @@ const staffOrOwnDraft: Access = ({ req: { user } }) => {
   }
 }
 
-const validMinutes = (value: unknown) =>
-  value === undefined ||
-  value === null ||
-  (typeof value === "number" && Number.isInteger(value) && value >= 1 && value <= 180) ||
-  "Enter whole minutes from 1 to 180, or leave blank for an estimate."
+// Unpublishing checks every field again. An older value that a newer rule refuses must
+// never keep an article live, so these rules apply when it is published.
+const withdrawing = ({ event, data }: { event?: string; data?: { _status?: unknown } }) =>
+  event === "submit" && data?._status === "draft"
+
+// Restored and duplicated drafts keep what they had until someone publishes them.
+const inherited = (req: PayloadRequest) =>
+  req.context.restoring === "posts" || req.context.copying === true
 
 // The saved draft may differ from the live article, so read the public rows separately.
 async function liveIDs(req: PayloadRequest, ids: number[]) {
@@ -114,14 +120,14 @@ export const posts: CollectionConfig = {
     beforeValidate: [
       ({ data, originalDoc, req }) => {
         // Payload skips field validation for drafts, and previews would show the bad value.
-        const minutes = validMinutes(data?.readingMinutes)
-        if (minutes !== true) {
+        const changed = data?.readingMinutes !== originalDoc?.readingMinutes
+        if (changed && !inherited(req) && !validMinutes(data?.readingMinutes)) {
           const error = new ValidationError({
             req,
             collection: "posts",
-            errors: [{ path: "readingMinutes", message: minutes }],
+            errors: [{ path: "readingMinutes", message: minutesMessage }],
           })
-          error.message = minutes
+          error.message = minutesMessage
           throw error
         }
         if (data?._status === "published" && !data.slug && !originalDoc?.slug) {
@@ -140,6 +146,9 @@ export const posts: CollectionConfig = {
         ) {
           throw new APIError("Contributors may only save drafts.", 403)
         }
+        // Link fields cannot see the article they belong to.
+        if (operation === "update")
+          req.context.withdrawing = !args.draft && args.data?._status === "draft"
       },
     ],
     beforeChange: [
@@ -163,9 +172,17 @@ export const posts: CollectionConfig = {
           data._status = "draft"
         }
         const merged = { ...originalDoc, ...data }
-        if (data._status === "published") validateActions(merged.content?.root)
-        await validateLinks(req, merged.content, data._status === "published")
-        if (merged.related?.length && (data._status === "published" || data.related)) {
+        // A version restored as a draft still carries its old published status here.
+        const publishing =
+          data._status === "published" && !(inherited(req) && req.context.savingDraft)
+        if (publishing) {
+          validateActions(merged.content?.root)
+          await requireLiveLinks(req, merged.content, originalDoc?.id)
+        } else if (!inherited(req) && !isDeepStrictEqual(merged.content, originalDoc?.content))
+          validateLinks(merged.content)
+        const chosen = (value: unknown) => (Array.isArray(value) ? value.map(relationshipID) : [])
+        const reselected = !isDeepStrictEqual(chosen(merged.related), chosen(originalDoc?.related))
+        if (merged.related?.length && (publishing || (reselected && !inherited(req)))) {
           if (!Array.isArray(merged.related) || merged.related.length > 2)
             throw new APIError("Choose up to two related articles.", 400)
           await requirePublished(req, merged.related, originalDoc?.id)
@@ -190,22 +207,23 @@ export const posts: CollectionConfig = {
         }
         data.createdBy = operation === "create" ? user.id : originalDoc.createdBy
         const originalDate = operation === "create" && importing(req) && data.publishedAt
-        const assigned = merged.publicationDate
-        if (
-          assigned &&
-          (!Number.isFinite(Date.parse(assigned)) || Date.parse(assigned) > Date.now())
-        )
+        const now = new Date().toISOString()
+        const day = merged.publicationDate && new Date(merged.publicationDate)
+        const valid = day && Number.isFinite(day.getTime())
+        // The picker stores midday UTC, which may still be ahead when someone chooses today.
+        if (day && !(valid && day.toISOString().slice(0, 10) <= now.slice(0, 10)))
           throw new APIError(
             "Choose a past publication date. Use Schedule publish for future releases.",
             400
           )
+        const assigned = valid ? [day.toISOString(), now].sort()[0] : null
         data.publishedAt =
           data._status === "published"
-            ? assigned || originalDoc?.publishedAt || originalDate || new Date().toISOString()
+            ? assigned || originalDoc?.publishedAt || originalDate || now
             : originalDoc?.publishedAt || null
         data.publicModifiedAt =
           data._status === "published"
-            ? originalDate || new Date().toISOString()
+            ? originalDate || now
             : originalDoc?.publicModifiedAt || null
         return data
       },
@@ -289,6 +307,7 @@ export const posts: CollectionConfig = {
       required: true,
       minLength: minExcerptLength,
       maxLength: 400,
+      validate: (value, options) => withdrawing(options) || textarea(value, options),
       admin: {
         description: "One or two sentences for Journal cards and search results, 20 to 400 characters.",
       },
@@ -315,6 +334,7 @@ export const posts: CollectionConfig = {
       access: { create: editorial, update: editorial, read: editorial },
       filterOptions: ({ id }) =>
         id ? { and: [liveArticles, { id: { not_equals: id } }] } : liveArticles,
+      validate: (value, options) => withdrawing(options) || relationship(value, options),
       admin: {
         allowCreate: false,
         description:
@@ -376,7 +396,8 @@ export const posts: CollectionConfig = {
       label: "Reading time (minutes)",
       min: 1,
       max: 180,
-      validate: validMinutes,
+      validate: (value: unknown, options: Parameters<typeof withdrawing>[0]) =>
+        withdrawing(options) || validMinutes(value) || minutesMessage,
       admin: { position: "sidebar", description: "Leave blank to estimate from article length." },
     },
     {
@@ -397,7 +418,8 @@ export const posts: CollectionConfig = {
       access: { create: editorial, update: editorial, read: editorial },
       admin: {
         position: "sidebar",
-        date: { pickerAppearance: "dayAndTime" },
+        // Readers see only the day. A clock time would shift it for staff in other time zones.
+        date: { pickerAppearance: "dayOnly", displayFormat: "MMM d, yyyy" },
         description:
           "Optional past date for the byline. Applies on publication. Use Schedule publish for a future release.",
       },

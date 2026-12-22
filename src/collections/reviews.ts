@@ -15,7 +15,7 @@ import { actorName, logAction } from "./activity"
 import { editorial, relationshipID } from "./journal"
 import { connection, reviewState } from "./reviewStore"
 import { pendingJobs } from "./workflow"
-import { validateActions, validateLinks } from "./blocks"
+import { validateActions, validateAddresses, validateLinks } from "./blocks"
 import { minExcerptLength } from "./journal"
 
 // A publish request can include the whole form. Never allow it to replace the approved copy.
@@ -163,7 +163,8 @@ async function review(req: PayloadRequest, write: boolean) {
           400
         )
       validateActions(article.content?.root)
-      await validateLinks(req, article.content, false)
+      validateAddresses(article.content?.root)
+      validateLinks(article.content)
     }
     if (action === "changes" || action === "rejected")
       await req.payload.db.deleteMany({ collection: "payload-jobs", req, where: pendingJobs(id) })

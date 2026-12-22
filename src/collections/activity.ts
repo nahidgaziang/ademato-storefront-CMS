@@ -41,7 +41,9 @@ export async function logAction(
   action: string,
   doc: Record<string, unknown>
 ) {
-  const label = doc.title || doc.name || doc.slot || doc.filename || doc.slug
+  // Accounts without a name would show no label. Never record the email address.
+  const account = resource === "users" && doc.role ? doc.role + " #" + doc.id : null
+  const label = doc.title || doc.name || doc.slot || doc.filename || doc.slug || account
   await req.payload.create({
     collection: "activity",
     req,
@@ -75,7 +77,7 @@ export function audited(config: CollectionConfig): CollectionConfig {
         ...(hooks.beforeOperation ?? []),
         ({ operation, args, req }) => {
           if (operation === "restoreVersion") req.context.restoring = config.slug
-          if (operation === "update" || operation === "create")
+          if (operation === "update" || operation === "create" || operation === "restoreVersion")
             req.context.savingDraft = !!args.draft
         },
       ],

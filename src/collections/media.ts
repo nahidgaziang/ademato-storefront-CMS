@@ -12,6 +12,7 @@ const formats = ["image/jpeg", "image/png", "image/webp"]
 const extensions: Record<string, string> = { jpeg: "jpg", png: "png", webp: "webp" }
 const labels: Record<string, string> = { jpeg: "JPEG", png: "PNG", webp: "WebP" }
 const unreadable = "This image is damaged or incomplete. Export it again and retry."
+const unsupported = "Choose a JPEG, PNG or WebP image. Other file types are not supported."
 
 async function validateImage(req: PayloadRequest) {
   const file = req.file
@@ -23,12 +24,12 @@ async function validateImage(req: PayloadRequest) {
   }
   const image = sharp(file.data, { limitInputPixels, failOn: "warning" })
   const info = await image.metadata().catch(() => null)
-  if (!info) throw new APIError(unreadable, 400)
+  if (!info) throw new APIError(formats.includes(file.mimetype) ? unreadable : unsupported, 400)
   const { format, compression, pages, width, height, orientation } = info
   const original =
     importing(req) && file.mimetype === "image/avif" && format === "heif" && compression === "av1"
   if (!original && !formats.includes("image/" + format))
-    throw new APIError("Choose a JPEG, PNG or WebP image. Other file types are not supported.", 400)
+    throw new APIError(unsupported, 400)
   if (!original && file.mimetype !== "image/" + format) {
     const actual = labels[format] ?? format
     throw new APIError(

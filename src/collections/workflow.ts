@@ -4,6 +4,7 @@ import { editorial, relationshipID } from "./journal"
 import { locked } from "../review"
 import { reviewState } from "./reviewStore"
 import type { Post } from "../payload-types"
+import { validMinutes } from "./readingTime"
 
 export function pendingJobs(id: number): Where {
   return {
@@ -110,13 +111,14 @@ function action(name: "copy" | "archive" | "restore"): Endpoint {
           collection: "posts",
           draft: true,
           req,
+          context: { copying: true },
           overrideAccess: false,
           depth: 0,
           data: {
             title: ("Copy of " + (title || "Untitled article")).slice(0, 160),
             slug: prefix + "-copy-" + randomUUID().slice(0, 8),
             excerpt,
-            readingMinutes: source.readingMinutes,
+            readingMinutes: validMinutes(source.readingMinutes) ? source.readingMinutes : null,
             ...(editorial({ req }) ? { related: source.related } : {}),
             content,
             author,

@@ -174,6 +174,10 @@ async function protectReferences(req: PayloadRequest, field: Assignment, id: num
 }
 
 const name: TextField = { name: "name", type: "text", required: true, maxLength: 100 }
+const nameSlug: TextField = {
+  ...slugField(),
+  admin: { components: { Description: "/admin/SlugCheck#NameSlugHint" } },
+}
 export const authors: CollectionConfig = {
   slug: "authors",
   access,
@@ -184,7 +188,7 @@ export const authors: CollectionConfig = {
   },
   fields: [
     { ...name, label: "Display name" },
-    slugField(),
+    nameSlug,
     { name: "bio", label: "Short biography", type: "textarea", maxLength: 600 },
   ],
   hooks: { beforeDelete: [({ req, id }) => protectReferences(req, "author", id)] },
@@ -195,7 +199,10 @@ export const categories: CollectionConfig = {
   labels: { singular: "Category", plural: "Categories" },
   access,
   admin: { ...admin, defaultColumns: ["name", "slug", "tagline"] },
-  fields: [{ ...name }, slugField(), { name: "tagline", type: "text", maxLength: 200 },
+  fields: [
+    { ...name },
+    nameSlug,
+    { name: "tagline", type: "text", maxLength: 200 },
     ...searchFields,
   ],
   hooks: {
@@ -238,7 +245,7 @@ export const subcategories: CollectionConfig = {
       index: true,
     },
     { ...name },
-    slugField(),
+    nameSlug,
     ...searchFields,
   ],
   hooks: {

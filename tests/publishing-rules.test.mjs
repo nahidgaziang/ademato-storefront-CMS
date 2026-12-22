@@ -113,7 +113,7 @@ test("Article links reach readers and cannot point to private records", async (t
   })
   await refused(/not published/, "posts", post(linkTo("posts", draft.id)))
   const { json } = await ok("users/me", { token })
-  await refused(/Journal articles/, "posts", post(linkTo("users", json.user.id)))
+  await refused(/must point to a Journal article/, "posts", post(linkTo("users", json.user.id)))
 
   const source = await create("published", {
     content: paragraph(linkTo("posts", target.id, { newTab: true })),
@@ -142,6 +142,55 @@ test("Article links reach readers and cannot point to private records", async (t
   assert.notEqual(await revision(), before)
 })
 
+test("Web links are kept as written or refused with a reason", async (t) => {
+  if (!key) return t.skip("Set the test read token.")
+  const token = await signIn(email, password)
+  const { create, data } = await articles(token, cleaner(t))
+  const web = (url) =>
+    body(
+      element("paragraph", [
+        element("link", [text("Rolex: visit")], { fields: { linkType: "custom", newTab: false, url } }),
+      ])
+    )
+  for (const url of ["www.example.org", "https://", "javascript:alert(1)", "tel:+1 202 555", "//example.org"])
+    await refused(/^The link “Rolex visit” has an address/, "posts", {
+      token,
+      method: "POST",
+      data: data({ _status: "published", content: web(url) }),
+    })
+  for (const url of ["/shop?q=a+b", "/shop?q=a.b", "mailto:sales@example.org", "https://example.org/a_(b)"]) {
+    const { slug } = await create("published", { content: web(url) })
+    const story = await (await delivery("journal/" + slug)).json()
+    assert.equal(story.content[0].children[0].href, url)
+  }
+})
+
+test("An article can always be withdrawn, edited and restored after its links go", async (t) => {
+  const token = await signIn(email, password)
+  const { create } = await articles(token, cleaner(t))
+  const target = await create("published")
+  const content = body(element("paragraph", [linkTo("posts", target.id)]))
+  const stories = [
+    [await create("published", { content }), /not published/],
+    [await create("published", { related: [target.id] }), /published articles only/],
+  ]
+  const withdraw = (id) => ok("posts/" + id, { token, method: "PATCH", data: { _status: "draft" } })
+  await withdraw(target.id)
+  for (const [{ id }, reason] of stories) {
+    const { docs } = (await ok("posts/versions?limit=1&where[parent][equals]=" + id, { token })).json
+    await ok(`posts/${id}?draft=true`, {
+      token,
+      method: "PATCH",
+      data: { title: "Edited guide", _status: "draft" },
+    })
+    await withdraw(id)
+    await ok(`posts/versions/${docs[0].id}?draft=true`, { token, method: "POST", data: {} })
+    await ok(`posts/${id}/archive`, { token, method: "POST", data: {} })
+    await ok(`posts/${id}/restore`, { token, method: "POST", data: {} })
+    await refused(reason, "posts/" + id, { token, method: "PATCH", data: { _status: "published" } })
+  }
+})
+
 test("Drafts and publication reject impossible article details", async (t) => {
   const token = await signIn(email, password)
   const { create, data } = await articles(token, cleaner(t))
@@ -156,6 +205,16 @@ test("Drafts and publication reject impossible article details", async (t) => {
     token,
     method: "POST",
     data: data({ _status: "published", excerpt: "x" }),
+  })
+  // Choosing today stores midday UTC, which can still be ahead.
+  const day = (offset) => new Date(Date.now() + offset * 86_400_000).toISOString().slice(0, 10)
+  const publicationDate = day(0) + "T23:59:59.000Z"
+  const today = await create("published", { publicationDate })
+  assert.ok(Date.parse(today.publishedAt) <= Date.now() && today.publishedAt.startsWith(day(0)))
+  await refused(/past publication date/, "posts", {
+    token,
+    method: "POST",
+    data: data({ _status: "published", publicationDate: day(2) + "T12:00:00.000Z" }),
   })
   // The form shows each message beside its own field.
   const { json } = await call("posts", {
@@ -226,6 +285,7 @@ test("Uploads keep the original file, explain refusals and share a 1200 by 630 i
     .toBuffer()
   await refused(/is a JPEG.*\.jpg/, "media", upload(jpeg, "dial.png", "image/png"))
   await refused(/damaged/, "media", upload(Buffer.from("no image"), "dial.png", "image/png"))
+  await refused(/JPEG, PNG or WebP/, "media", upload(Buffer.from("<svg/>"), "a.svg", "image/svg+xml"))
   await refused(/12001 × 2/, "media", upload(await picture(12001, 2).png().toBuffer(), "a.png", "image/png"))
 
   const { doc } = await ok("media", upload(jpeg, "dial.jpg", "image/jpeg"))

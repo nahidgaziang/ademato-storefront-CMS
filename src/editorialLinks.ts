@@ -7,8 +7,16 @@ export function isEditorialLink(value: unknown): value is string {
   return (
     typeof value === "string" &&
     !unsafeCharacters.test(value) &&
-    /^(https?:\/\/|mailto:|tel:|#|\/(?!\/))/i.test(value)
+    /^(https?:\/\/[^/?#\s]|mailto:.|tel:.|#|\/(?!\/))/i.test(value)
   )
+}
+
+export const linkMessage =
+  "Enter a full address such as https://example.org, a page such as /shop, or an email or phone link."
+
+// Delivery drops other addresses, so staff must hear about them before publishing.
+export function isWritableLink(value: unknown) {
+  return isEditorialLink(value) && !/\s/.test(value)
 }
 
 type LinkedArticle = { id?: number; slug?: string; live: boolean }
