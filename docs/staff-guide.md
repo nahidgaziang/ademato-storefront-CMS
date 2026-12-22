@@ -8,12 +8,12 @@ Sign in with your own staff account at the dashboard address supplied by your ad
 
 - **Contributors** write and preview their own drafts. They can use existing photographs and bylines. Choose **Submit for review** on a saved draft. Track it in **My submissions** or **Changes requested** on the dashboard.
 - **Editors** can request revisions, approve, publish, schedule, manage photographs and update the Journal. Once an article is scheduled or has been published, ask an editor to make changes.
-- **Administrators** can also reject and reopen submissions, manage accounts and check activity history. Contact one for a password reset. Five failed sign-in attempts lock the account for 15 minutes.
+- **Administrators** can also reject and reopen submissions, manage accounts and check activity history. Add each person's **Name** under **Users** so reviews and history show who acted. Contact one for a password reset. Passwords need at least 12 characters. Five failed sign-in attempts lock the account for 15 minutes.
 
 ### Start a draft
 
-1. Select **New article**. Enter a clear title and a short excerpt. The excerpt appears on article cards and can also appear in search results.
-2. Review the **Slug**, the last part of the web address. Use lowercase words separated by hyphens, such as **choosing-a-travel-watch**. If the address is reserved, choose a different one.
+1. Select **New article**. Enter a clear title and an excerpt of 20 to 400 characters. The excerpt appears on article cards and can also appear in search results.
+2. Review the **Slug**, the last part of the web address. It follows the title until you edit it or publish the article. Use lowercase words separated by hyphens, such as **choosing-a-travel-watch**. If the address is reserved, choose a different one.
 3. Select **Author** for the public byline. Choose a **Category**, then a matching **Subcategory**. Changing the category clears the previous subcategory.
 4. Write the article body. Select **Save Draft**. You can save unfinished work and find it again under **Articles**. On a phone, scroll below the body for more controls.
 
@@ -43,8 +43,8 @@ Give the reader a clear opening paragraph, short sections and photographs that s
 ### Structure the text
 
 1. The title is already the main heading (H1). Start sections with **H2** and use **H3** for parts of a section. Avoid repeating the title or choosing a heading just for its size.
-2. Highlight text to format it or add a descriptive link. Use lists for steps and a quotation for attributed words. Check pasted text for extra headings or empty lines.
-3. Leave **Reading time (minutes)** blank for an estimate. If you set it yourself, enter at least one minute.
+2. Highlight text to format it or add a descriptive link. To link another story, choose **Internal Link** and pick a published article. The link keeps working if that article's address changes. Use lists for steps and a quotation for attributed words. Check pasted text for extra headings or empty lines.
+3. Leave **Reading time (minutes)** blank for an estimate. If you set it yourself, enter whole minutes from 1 to 180.
 
 ### Add a block
 
@@ -68,7 +68,7 @@ Open **Journal → Media library** to search by filename, description, caption o
 
 ### Add a photograph
 
-1. Drag in a still **JPEG, PNG or WebP**. The limit per file is 12 MiB, 40 megapixels and 12,000 pixels on either side. A source of at least 1920 × 1440 pixels works well across layouts.
+1. Drag in a still **JPEG, PNG or WebP**. The limit per file is 12 MiB, 40 megapixels and 12,000 pixels on either side. A source of at least 1920 × 1440 pixels works well across layouts. The file extension must match the format. The library keeps your original file and makes smaller copies for the website.
 2. Write **Alternative text** that describes what matters in this picture. For example, “Black dial with cream hour markers and a red second hand.” Add a caption and credit where appropriate.
 3. If a caption produces a suggested description, check it against the photograph before using it. Remove credits from the description and keep them in the credit field.
 4. Save and open **Preview Sizes**. Move the focal point to the detail that should stay visible, such as the dial. Save again and check both wide and tall crops.
@@ -94,7 +94,7 @@ Open **Search and social sharing (SEO)** on the article. The previews respond as
 ### Read the result as a visitor
 
 1. Check that the search title identifies the story. Aim for **60 characters or fewer**. Write a useful description of **70 to 160 characters** that adds detail to the title.
-2. Choose a focus phrase a reader might use. Add optional secondary phrases separated by commas. Review the eight checks, including headings, image descriptions and internal links. Keep the wording natural.
+2. Choose a focus phrase a reader might use. Add optional secondary phrases separated by commas. Review the checks, including headings, image descriptions and internal links. The image description check appears once the article has a photograph. Keep the wording natural.
 3. Read the social title and description. Check the **1200 × 630** image crop and description. Select a different sharing image if the crop cuts off the subject.
 4. Review any suggested slug before applying it. Keep a good existing address whenever possible. After a published rename, the previous address redirects to the new one.
 
@@ -127,7 +127,7 @@ A saved draft can sit alongside the published story. **Published · unpublished 
 ### Choose a future time
 
 1. Save a complete draft. Use the arrow beside **Publish changes** and select **Schedule publish**. Choose **Published** for release or **Draft** to withdraw it later.
-2. Check the date, clock time and time zone before saving. The dashboard shows UTC. Reopen the scheduling panel to review or remove an upcoming event.
+2. Check the date, clock time and time zone before saving. The panel starts on New York time. Choose another time zone if you are working to local time. Dates on the dashboard follow your own device. Reopen the scheduling panel to review or remove an upcoming event.
 3. The event uses the **latest saved version**. Preview again after any edit. Confirm the result at the chosen time. If it is overdue, contact the administrator before creating another event.
 
 ### Change a date or update an article

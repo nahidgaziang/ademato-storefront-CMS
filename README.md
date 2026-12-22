@@ -33,7 +33,7 @@ Use Node.js 24.24.0, npm and a dedicated PostgreSQL database. PostgreSQL 17 is t
 1. Run `npm ci`.
 2. Copy `.env.example` to `.env`. Set `DATABASE_URL` to the PostgreSQL connection string and `PAYLOAD_SECRET` to a private random value. Generate a secret with `node -p "require('node:crypto').randomBytes(32).toString('hex')"`. Keep the same secret across restarts. Keep `CMS_ORIGIN` at `http://localhost:3001` for local use.
 3. Run `npm run migrate` to apply the checked-in schema. Automatic schema changes are disabled.
-4. Run `npm run create-admin` in a private terminal. Enter an email and store the generated password in a password manager. Run this command only on an empty user table. Browser registration is disabled.
+4. Run `npm run create-admin` in a private terminal. Enter an email and store the generated password in a password manager. Run this command only on an empty user table. Browser registration is disabled. Staff passwords need at least 12 characters.
 5. Run `npm run dev` and open [the dashboard](http://localhost:3001/admin). For a compiled local build, use `npm run build` and `npm start`.
 
 ## Isolated storefront review
@@ -126,7 +126,7 @@ Use **New article** to write an article. You can save an incomplete draft. Befor
 
 **Created by** records the staff account that created the article. **Author** is the public byline. **Published date** shows the public timestamp in UTC. It defaults to the first publication. Editors and administrators can set **Publication date override** to a past date for the byline, listing order and structured data. It takes effect on publication. Clearing the override keeps the last published date. Use **Schedule publish** for future releases.
 
-Administrators can open **Administration → Activity history** to review changes by staff role and account ID, action, time and record. Entries start when the migration is installed. They remain available after deletion of the source record. Staff cannot create, change or delete history entries through the API. To read the original wording of an article, open the article’s versions.
+Administrators can open **Administration → Activity history** to review changes by staff name, role and account ID, action, time and record. Entries start when the migration is installed. They remain available after deletion of the source record. Staff cannot create, change or delete history entries through the API. To read the original wording of an article, open the article’s versions.
 
 Changing a category or subcategory slug preserves the old URL, including the former paths of children. Old paths redirect directly to the latest address while the topic has published articles. Empty topics return 404. Previous addresses stay reserved.
 
@@ -213,7 +213,7 @@ The command copies the approved AVIF originals into private storage, checks thei
 
 - Select **Save Draft**, then **Preview saved article** in the article sidebar. On a narrow screen the sidebar appears below the body. The preview opens the latest saved revision in a new tab. Save your changes and refresh that tab to review another revision. Only staff who can read the article can open its preview.
 - **Duplicate** creates an independent draft with a new slug, creator and revision history. It shares the original image records. Check the new title and slug before publishing.
-- Editors and administrators can use the arrow beside **Publish changes** on a saved article to open **Schedule publish**. Choose **Published** to publish or **Draft** to withdraw. Check the date, time and time zone before saving. Review or remove upcoming events in the same drawer.
+- Editors and administrators can use the arrow beside **Publish changes** on a saved article to open **Schedule publish**. Choose **Published** to publish or **Draft** to withdraw. Check the date, time and time zone before saving. The drawer starts on New York time (`admin.timezones` in `src/payload.config.ts`). Review or remove upcoming events in the same drawer.
 - The queue uses the latest saved revision when the event runs. Contributors cannot change scheduled drafts. Editors should recheck the preview after editing a scheduled article. The scheduling account must still have permission when the job runs.
 - **Archive** withdraws an article and cancels scheduled changes. The dashboard marks it as archived. In **Articles**, filter by **Archived** to find it. **Restore draft** returns it to editing without publishing it or reinstating old schedules.
 
@@ -224,7 +224,7 @@ The local Next.js server starts the Payload queue on startup and checks for due 
 For a captioned photograph, review the suggested description in the media editor or social preview. The suggestion uses the first caption sentence and removes common credit and introductory phrases. Select it to fill the editable field, check it against the photograph and save. Suggestions never overwrite descriptions automatically.
 
 1. Open an article and expand **Search and social sharing (SEO)**. The search and social previews respond to edits before saving. The title, excerpt and cover supply defaults. You can override the SEO title, meta description, social copy, photograph and alternative text independently. Check the 1200 × 630 crop.
-2. Add a focus phrase and optional comma-separated secondary phrases. The review checks length, headings, image descriptions, word use and internal links. Suggestions use local article text. The eight checks are editorial guidance and carry no ranking guarantee. Keywords stay in the CMS.
+2. Add a focus phrase and optional comma-separated secondary phrases. The review checks length, headings, image descriptions, word use and internal links. Suggestions use local article text. The checks are editorial guidance and carry no ranking guarantee. Keywords stay in the CMS.
 3. Review the suggested slug before applying it. Saving checks for conflicts with articles, categories and reserved addresses. Leave the canonical URL empty to follow the slug, or specify a preferred article under `https://www.adematowatches.com/journal/`. **Exclude from search results and the sitemap** sets the intended storefront directive to `noindex, follow`. It does not restrict access to an article.
 4. Save a draft to keep the previous publication unchanged. After publishing, editors and administrators can open **Journal SEO** at `/preview/journal` to inspect the published title, canonical, sharing metadata and structured data. **Published addresses** records current and former slugs. After a rename, previous published addresses redirect directly to the current article with HTTP 308. Unpublished and archived articles return 404. Permanently deleting an article releases its addresses.
 
@@ -249,7 +249,7 @@ For the storefront handover, keep only one route for `/sitemap.xml`. Move the ex
 
 The image detail screen shows article, revision and website usage. Where replacement is allowed, replacing a file keeps its library ID and changes the filename. That change affects all uses, including earlier revisions. Upload a separate record for a single article. Deletion is blocked while an article or retained revision references the image.
 
-Sharp generates WebP previews (320 × 240), Journal thumbnails (1200 × 900), covers (1600 × 1200), editorial cards (1600 × 1067), desktop headers (1920 × 1080) and mobile headers (1080 × 1440). Inline AVIF images keep the original proportions within 1600 × 1600. Smaller sources may omit larger crops. Start with a photograph of at least 1920 × 1440 to cover every placement.
+Uploaded originals are stored unchanged. Only photographs with an EXIF rotation are saved again, upright, at quality 95. Cropping in the media editor also saves a new file. Sharp generates WebP previews (320 × 240), Journal thumbnails (1200 × 900), covers (1600 × 1200), editorial cards (1600 × 1067), desktop headers (1920 × 1080) and mobile headers (1080 × 1440). Inline AVIF images keep the original proportions within 1600 × 1600. Smaller sources may omit larger crops. Start with a photograph of at least 1920 × 1440 to cover every placement.
 
 Local files live in `uploads/` outside the public directory. Only signed-in staff can download private library files. Back up that directory with PostgreSQL. The isolated reader serves images attached to published content. Editorial uploads leave the original storefront assets and inventory sync unchanged.
 
@@ -266,7 +266,7 @@ For the HTTP tests, start a separate local instance using a migrated test databa
 - Provide the same dedicated `CMS_REVALIDATION_SECRET` to the test CMS, reader and test terminal for the authenticated callback test.
 - Set the same dedicated `STOREFRONT_READ_TOKEN` on the test CMS and in the test terminal to run the published delivery test. To check the rendered pages too, start the review reader on a separate port with this test token and `CMS_API_ORIGIN` pointing at the test CMS, then set `STOREFRONT_TEST_ORIGIN` in the test terminal to the reader's loopback URL.
 
-The tests use the starter Journal records and temporary staff accounts, bylines, generated photographs and articles. They check access, category matching, image processing, reference protection, private previews, duplication, archive recovery, publishing and revision history. Never use an operational database for tests.
+`npm test` runs the files one after another because they share one administrator session. The tests use the starter Journal records and temporary staff accounts, bylines, generated photographs and articles. They check access, category matching, image processing, reference protection, private previews, duplication, archive recovery, publishing and revision history. Never use an operational database for tests.
 
 Initialize website images in the disposable database to enable the placement test. It saves a mobile override, publishes a temporary replacement, checks deletion and replacement protection, then restores the original selection. Test versions remain in that database.
 

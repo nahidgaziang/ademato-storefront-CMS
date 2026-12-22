@@ -72,3 +72,11 @@ The [24 locations](../src/placementCatalog.ts) cover 3 homepage, 11 About and Te
 Use the [staging handover](staging-handover.md) for ordered imports, service configuration and recovery. The import preserves original article dates, paths, cover references and featured choices. Source keys make repeat runs safe for matching content. Resolve any conflicting staff edits before retrying. Back up the database and media together.
 
 Before scaling, measure the publication metadata scan per write, revision map per render, image processing memory and inventory access under expected traffic. Agree on the cache topology, worker ownership, backup targets and storage costs in the [Engineering checklist](engineering-review.md). The [local acceptance record](acceptance-qa.md) identifies the tested scope and outstanding hosted checks.
+
+## Internal links
+
+An internal link stores the article's ID. Drafts accept links to articles only. Publication also requires the target to be live. The delivery API resolves each ID to the current address, so a renamed target keeps working. Publication records include the target IDs, so renaming or withdrawing an article refreshes the pages that link to it. A withdrawn target leaves its text on the page without a link.
+
+## Staff interface
+
+`src/admin/theme.css` holds the palette, type, motion and dark theme. It overrides Payload's own styles, which sit in the `payload-default` cascade layer. `src/admin/Motion.tsx` holds the interactive parts. Motion follows the public site's timing and stops when the device asks for reduced motion. The interface uses the font packages already installed for the article preview, with no new dependency.
