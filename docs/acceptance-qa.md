@@ -45,6 +45,28 @@ SEO scored 69 on all four checks. Crawlability was the only failed SEO audit, as
 
 The existing review article “The Art of Collecting Rolex Watches” starts its body with an H6 after the page H1. Review the repeated heading in the editor before release. The existing content was left intact.
 
+## Full review, 22 December 2026
+
+This pass repeated every staff task in a browser and over HTTP, using a disposable PostgreSQL 16 database, Node.js 24.24.0 and storefront revision `3e641c4`. It started from a clean clone and also upgraded, rolled back and upgraded an existing database again. The second run of each import created nothing.
+
+Problems found and corrected:
+
+- An address such as `www.example.org` was accepted in the link panel and then removed from the published page without notice. `/shop?q=a+b` was rewritten into an unusable address on save. The panel now explains a bad address, publishing names the link, and valid addresses are kept as written.
+- An article could not be unpublished once an article it linked to or listed as related had been withdrawn. Newer rules on excerpts, reading times and links had the same effect on older articles. Those rules now apply when an article is published, never when it is withdrawn, archived or restored as a draft.
+- A scheduled release could fail later because of a link to an unpublished article. The scheduling panel now refuses it and gives the reason.
+- A publication date chosen east of Greenwich could appear a day early. The override now stores a day instead of a clock time.
+- Icon buttons, list checkboxes and choice boxes had no names for screen readers or tooltips. The account page scrolled sideways on phones. The automated accessibility findings fell from 145 to 5 across 21 staff screens.
+- An unsupported file such as an SVG was described as damaged. New authors and topics did not fill in their own slug. Unnamed staff accounts appeared without a label in the activity history.
+
+Checked without further problems: access for each role and for visitors on every collection, account lockout and password rules, response headers, hostile text and uploads, the review flow, versions, bulk actions, featured articles, website images, search metadata, structured data, the sitemap, redirects and withdrawal. The 21 staff screens and the public Journal had no page-level overflow at six widths.
+
+Known limits:
+
+- Payload copies a button or watch listing into the article a moment after it changes. Saving within that moment leaves the change unsaved. The page shows it as unsaved and warns before closing.
+- If one account signs in from several places in the same instant, only the last session stays open.
+- Five automated accessibility findings remain in Payload's own tabs and image buttons.
+- The browser checks used Chromium only. The shop pages used sample inventory, so repeat the commerce checks with the live feed.
+
 ## Coverage and limits
 
 The responsive sweep covered 30 screens at 320, 360, 390, 768, 1024 and 1440 CSS pixels in Chromium. It checked page-level overflow and image failures, with screenshot inspection of key screens and separate interactive checks. No page-level horizontal overflow remained in that sweep. Long filenames and document names may use an ellipsis. The staff list retains its own horizontal scrolling area.

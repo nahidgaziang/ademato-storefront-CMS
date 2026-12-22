@@ -19,7 +19,7 @@ Sign in with your own staff account at the dashboard address supplied by your ad
 
 ### If a name or topic is missing
 
-Ask an editor to open **Journal** and check **Authors**, **Categories** or **Subcategories**. A new subcategory must belong to the category chosen for your article. Save your draft before refreshing the page.
+Ask an editor to open **Journal** and check **Authors**, **Categories** or **Subcategories**. A new subcategory must belong to the category chosen for your article. The slug fills in from the name, and renaming a saved entry later leaves its address unchanged. Save your draft before refreshing the page.
 
 > **Two automatic details**
 >
@@ -43,7 +43,7 @@ Give the reader a clear opening paragraph, short sections and photographs that s
 ### Structure the text
 
 1. The title is already the main heading (H1). Start sections with **H2** and use **H3** for parts of a section. Avoid repeating the title or choosing a heading just for its size.
-2. Highlight text to format it or add a descriptive link. To link another story, choose **Internal Link** and pick a published article. The link keeps working if that article's address changes. Use lists for steps and a quotation for attributed words. Check pasted text for extra headings or empty lines.
+2. Highlight text to format it or add a descriptive link. To link another story, choose **Internal Link** and pick a published article. The link keeps working if that article's address changes. For other pages, enter a path such as **/shop** or a full address starting with **https://**. An address such as **www.example.org** will not work, and the CMS asks you to correct it. Use lists for steps and a quotation for attributed words. Check pasted text for extra headings or empty lines.
 3. Leave **Reading time (minutes)** blank for an estimate. If you set it yourself, enter whole minutes from 1 to 180.
 
 ### Add a block
@@ -51,7 +51,7 @@ Give the reader a clear opening paragraph, short sections and photographs that s
 Type **/** on an empty line to open the block menu.
 
 - **Call to action** adds a button. Try “Browse the collection” linked to **/shop**. You can also use a full secure web address starting with **https://**.
-- **Watch listing** links to a specific watch. Search for a model, reference or stock code. If it is missing, paste the Ademato listing address. Open the link and check availability before publication.
+- **Watch listing** links to a specific watch. Search for a model, reference or stock code. If it is missing, paste the Ademato listing address. Open the link and check availability before publication. After changing a button, pause for a second before saving. If the page still says there are unsaved changes, save again.
 - **Table** helps readers compare specifications. Check headings and horizontal scrolling on a phone. The table editor is experimental.
 
 ### Connect other stories
@@ -128,11 +128,11 @@ A saved draft can sit alongside the published story. **Published · unpublished 
 
 1. Save a complete draft. Use the arrow beside **Publish changes** and select **Schedule publish**. Choose **Published** for release or **Draft** to withdraw it later.
 2. Check the date, clock time and time zone before saving. The panel starts on New York time. Choose another time zone if you are working to local time. Dates on the dashboard follow your own device. Reopen the scheduling panel to review or remove an upcoming event.
-3. The event uses the **latest saved version**. Preview again after any edit. Confirm the result at the chosen time. If it is overdue, contact the administrator before creating another event.
+3. If a linked or related article is not published, the panel names it and adds no event. Publish or schedule that article first. The event uses the **latest saved version**. Preview again after any edit. Confirm the result at the chosen time. If it is overdue, contact the administrator before creating another event.
 
 ### Change a date or update an article
 
-For a correction, open **Articles**, edit, save, preview and publish again. To display a past date, editors can set **Publication date override**. It affects the byline and listing order on publication. Clearing it keeps the last published date.
+For a correction, open **Articles**, edit, save, preview and publish again. To display today or a past date, editors can set **Publication date override**. Choose the day readers should see. It affects the byline and listing order on publication. Clearing it keeps the last published date.
 
 To confirm who made a change, ask an administrator to open **Administration → Activity history** and check the time, action and staff account. Use **Versions** to review the wording.
 
