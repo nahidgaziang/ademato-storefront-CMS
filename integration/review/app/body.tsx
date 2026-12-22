@@ -83,7 +83,7 @@ function render(node: Block, lead = false): ReactNode {
       )
     case "table":
       return (
-        <div className="journal-table">
+        <div className="journal-table" role="region" aria-label="Table" tabIndex={0}>
           <table>
             <tbody>{children}</tbody>
           </table>

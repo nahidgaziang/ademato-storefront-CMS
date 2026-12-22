@@ -428,6 +428,23 @@ html[data-theme="dark"] {
   }
 }
 
+a:focus-visible {
+  outline: 2px solid var(--ademato-gold, currentColor);
+  outline-offset: 3px;
+}
+/* Payload draws this section's top rule wider than the page. */
+.payload-settings {
+  overflow-x: clip;
+}
+/* Give the smallest pointer targets 24px. */
+.sort-column__button,
+.clear-indicator,
+.upload-relationship-details__edit,
+.upload-relationship-details__remove {
+  min-width: 24px;
+  min-height: 24px;
+}
+
 /* Motion. The same cues, durations and easing as the storefront. */
 @keyframes ken-burns {
   50% {

@@ -2,6 +2,7 @@
 
 import { useNav, usePreferences, useWindowInfo } from "@payloadcms/ui"
 import { useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from "react"
+import { nameControls } from "./names"
 
 // Payload hides the menu up to 1440px, which includes most laptops. Keep it open
 // wherever it fits beside the page, unless this person closed it.
@@ -10,6 +11,7 @@ export function Shell({ children }: { children: ReactNode }) {
   const { getPreference } = usePreferences()
   const { breakpoints } = useWindowInfo()
   const laptop = breakpoints.l === true && breakpoints.m === false
+  useEffect(nameControls, [])
   useEffect(() => {
     if (!laptop) return
     let active = true
