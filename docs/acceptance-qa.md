@@ -59,6 +59,8 @@ Problems found and corrected:
 - Icon buttons, list checkboxes and choice boxes had no names for screen readers or tooltips. The account page scrolled sideways on phones. The close button in the phone menu covered the logo. The automated accessibility findings fell from 145 to 5 across 21 staff screens.
 - The watch listing block squeezed its labels beside the boxes, and the caption suggestion button had no styling. An unsupported file such as an SVG was described as damaged. New authors and topics did not fill in their own slug. Unnamed staff accounts appeared without a label in the activity history.
 
+- In the review storefront, the price, similar watch, concierge and sell forms did nothing when a field was wrong. The forms library could not read the errors of the newer validation library. It is now a compatible version, and the commerce verifier checks for this.
+
 Checked without further problems: access for each role and for visitors on every collection, account lockout and password rules, response headers, hostile text and uploads, the review flow, versions, bulk actions, featured articles, website images, search metadata, structured data, the sitemap, redirects and withdrawal. The 21 staff screens and the public Journal had no page-level overflow at six widths.
 
 Known limits:
@@ -67,7 +69,10 @@ Known limits:
 - The notice that someone else is editing gives an account number, not a name, because editors cannot read other staff accounts.
 - If one account signs in from several places in the same instant, only the last session stays open.
 - Five automated accessibility findings remain in Payload's own tabs and image buttons.
-- The browser checks used Chromium only. The shop pages used sample inventory, so repeat the commerce checks with the live feed.
+- The browser checks used Chromium only.
+- The Sold Archive page in the storefront links to the similar watch form without a watch. That form then cannot be sent and shows no message. The storefront needs to accept the request without a watch or show the reason. The storefront code was not changed here.
+
+The shop was checked with the live inventory on the same day. The verifier found 4,977 watch addresses and 5,010 sitemap entries, and passed its product links and 15 simulated submissions. In the browser, 17 shop and company pages had no errors, missing photographs or page-level overflow at 390, 768 and 1440 pixels. Search, filters, sorting, further results, product photographs and every form worked. A watch chosen from the refreshed list in the CMS opened its live product page from the published article.
 
 ## Coverage and limits
 
