@@ -51,18 +51,20 @@ This pass repeated every staff task in a browser and over HTTP, using a disposab
 
 Problems found and corrected:
 
+- A page left open could replace newer work without notice. Someone could edit, be taken over by a colleague who saved, then save their older copy. The CMS now refuses that save, explains why and leaves the text on the page to copy. Editing after your own unpublish no longer reports a conflict with another person.
 - An address such as `www.example.org` was accepted in the link panel and then removed from the published page without notice. `/shop?q=a+b` was rewritten into an unusable address on save. The panel now explains a bad address, publishing names the link, and valid addresses are kept as written.
 - An article could not be unpublished once an article it linked to or listed as related had been withdrawn. Newer rules on excerpts, reading times and links had the same effect on older articles. Those rules now apply when an article is published, never when it is withdrawn, archived or restored as a draft.
 - A scheduled release could fail later because of a link to an unpublished article. The scheduling panel now refuses it and gives the reason.
 - A publication date chosen east of Greenwich could appear a day early. The override now stores a day instead of a clock time.
 - Icon buttons, list checkboxes and choice boxes had no names for screen readers or tooltips. The account page scrolled sideways on phones. The automated accessibility findings fell from 145 to 5 across 21 staff screens.
-- An unsupported file such as an SVG was described as damaged. New authors and topics did not fill in their own slug. Unnamed staff accounts appeared without a label in the activity history.
+- The watch listing block squeezed its labels beside the boxes, and the caption suggestion button had no styling. An unsupported file such as an SVG was described as damaged. New authors and topics did not fill in their own slug. Unnamed staff accounts appeared without a label in the activity history.
 
 Checked without further problems: access for each role and for visitors on every collection, account lockout and password rules, response headers, hostile text and uploads, the review flow, versions, bulk actions, featured articles, website images, search metadata, structured data, the sitemap, redirects and withdrawal. The 21 staff screens and the public Journal had no page-level overflow at six widths.
 
 Known limits:
 
 - Payload copies a button or watch listing into the article a moment after it changes. Saving within that moment leaves the change unsaved. The page shows it as unsaved and warns before closing.
+- The notice that someone else is editing gives an account number, not a name, because editors cannot read other staff accounts.
 - If one account signs in from several places in the same instant, only the last session stays open.
 - Five automated accessibility findings remain in Payload's own tabs and image buttons.
 - The browser checks used Chromium only. The shop pages used sample inventory, so repeat the commerce checks with the live feed.

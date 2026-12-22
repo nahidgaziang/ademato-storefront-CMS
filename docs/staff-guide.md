@@ -136,6 +136,10 @@ For a correction, open **Articles**, edit, save, preview and publish again. To d
 
 To confirm who made a change, ask an administrator to open **Administration → Activity history** and check the time, action and staff account. Use **Versions** to review the wording.
 
+> **If someone else is editing**
+>
+> The CMS tells you when a colleague has the same page open. You can go back, view it without editing or take over. Speak to them before taking over. If newer changes were saved after you opened a page, your save is refused. Copy your new text, reload the page and add it again.
+
 > **If the preview looks old**
 >
 > Check the article title and save the latest edits. Refresh the preview tab. If the Journal still shows the older story, check for unpublished changes or a future event before publishing again.
