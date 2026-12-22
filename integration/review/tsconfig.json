@@ -1,7 +1,20 @@
 {
   "extends": "../tsconfig.json",
   "compilerOptions": {
-    "paths": { "@/*": ["../src/*"], "@review/*": ["./*"] }
+    "noUnusedLocals": true,
+    "noUnusedParameters": true,
+    "paths": {
+      "@/lib/inventory/provider": ["./runtime/inventory.ts"],
+      "@/lib/inventory/shop": ["./runtime/inventory.ts"],
+      "@/lib/inventory/archive": ["./runtime/inventory.ts"],
+      "@/lib/airtable/client": ["./runtime/local.ts"],
+      "@/lib/airtable/rest": ["./runtime/local.ts"],
+      "@/lib/cloudinary": ["./runtime/local.ts"],
+      "@/server/portal/concierge": ["./runtime/local.ts"],
+      "@/lib/analytics/events": ["./runtime/events.ts"],
+      "@/*": ["../src/*"],
+      "@review/*": ["./*"]
+    }
   },
   "include": [
     "next-env.d.ts",

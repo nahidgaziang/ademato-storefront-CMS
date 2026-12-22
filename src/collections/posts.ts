@@ -1,7 +1,10 @@
 import { APIError, type Access, type CollectionConfig } from "payload"
 import { checkPath, editorial, importing, importKey, relationshipID, slugField } from "./journal"
 import { articleImages } from "./articleImages"
-import { articleActions, checkWorkflow } from "./workflow"
+import { articleActions, checkWorkflow, pendingJobs } from "./workflow"
+import { guardReview, reviews } from "./reviews"
+import { reviewFilter, reviewQueue, startReview } from "./reviewStore"
+import { slugCheck } from "./slugCheck"
 import { checkCanonical, seoFields } from "./seo"
 import { slugFromTitle } from "../seo/defaults"
 import { validateActions } from "./blocks"
@@ -22,18 +25,29 @@ export const posts: CollectionConfig = {
   slug: "posts",
   labels: { singular: "Article", plural: "Articles" },
   disableDuplicate: true,
-  endpoints: articleActions,
+  endpoints: [slugCheck, ...articleActions, ...reviews],
   admin: {
     group: "Journal",
     useAsTitle: "title",
+    baseFilter: ({ req }) => reviewFilter(req),
     components: {
+      beforeListTable: ["/admin/EditorialControls#ReviewFilter"],
       edit: {
+        beforeDocumentControls: ["/admin/EditorialControls#ReviewShortcut"],
         PublishButton: "/admin/PublishingControls#Publish",
         SaveDraftButton: "/admin/PublishingControls#SaveDraft",
         UnpublishButton: "/admin/PublishingControls#Unpublish",
       },
     },
-    defaultColumns: ["title", "_status", "author", "category", "archivedAt", "updatedAt"],
+    defaultColumns: [
+      "title",
+      "workflow",
+      "_status",
+      "author",
+      "category",
+      "archivedAt",
+      "updatedAt",
+    ],
   },
   access: {
     create: ({ req }) => Boolean(req.user),
@@ -48,6 +62,21 @@ export const posts: CollectionConfig = {
     maxPerDoc: 50,
   },
   hooks: {
+    afterOperation: [
+      async ({ operation, args, result, req }) => {
+        // Only enrich the authorized admin list page, never public reads or stored versions.
+        if (operation !== "find" || !args.includeLockStatus || !req.user || !result.docs.length)
+          return result
+        const rows = await reviewQueue(
+          req,
+          result.docs.map((doc) => Number(doc.id)),
+          "list"
+        )
+        const states = new Map(rows.map(({ id, state }) => [id, state]))
+        for (const doc of result.docs) doc.workflow = states.get(Number(doc.id))
+        return result
+      },
+    ],
     beforeValidate: [
       ({ data, originalDoc }) => {
         if (data?._status === "published" && !data.slug && !originalDoc?.slug) {
@@ -73,6 +102,8 @@ export const posts: CollectionConfig = {
         const { user } = req
         if (!user) throw new APIError("Sign in to edit an article.", 403)
         await checkWorkflow(req, data, originalDoc)
+        if (operation === "update" && !req.context.archiveAction)
+          await guardReview(req, data, originalDoc)
         if (user.role === "contributor") {
           if (
             data._status === "published" ||
@@ -134,7 +165,8 @@ export const posts: CollectionConfig = {
       },
     ],
     afterChange: [
-      async ({ doc, req }) => {
+      async ({ doc, req, operation }) => {
+        if (operation === "create") await startReview(req, doc.id)
         if (doc._status !== "published" || !doc.slug) return
         const where = { slug: { equals: doc.slug } }
         const exists = await req.payload.count({
@@ -156,6 +188,11 @@ export const posts: CollectionConfig = {
     ],
     beforeDelete: [
       async ({ id, req }) => {
+        await req.payload.db.deleteMany({
+          collection: "payload-jobs",
+          req,
+          where: pendingJobs(Number(id)),
+        })
         await req.payload.delete({
           collection: "journal-paths",
           req,
@@ -178,7 +215,15 @@ export const posts: CollectionConfig = {
     {
       name: "workflow",
       type: "ui",
-      admin: { position: "sidebar", components: { Field: "/admin/ArticleActions#ArticleActions" } },
+      label: "Review",
+      admin: {
+        position: "sidebar",
+        disableListColumn: false,
+        components: {
+          Field: "/admin/ArticleActions#ArticleActions",
+          Cell: "/admin/EditorialControls#ReviewCell",
+        },
+      },
     },
     {
       name: "archivedAt",
@@ -197,7 +242,7 @@ export const posts: CollectionConfig = {
       access: { create: editorial, update: editorial },
     },
     { name: "title", type: "text", required: true, maxLength: 160 },
-    slugField(),
+    { ...slugField(), admin: { components: { Description: "/admin/SlugCheck#SlugHint" } } },
     { name: "excerpt", type: "textarea", required: true, maxLength: 400 },
     {
       name: "coverImage",
@@ -205,7 +250,8 @@ export const posts: CollectionConfig = {
       type: "upload",
       relationTo: "media",
       admin: {
-        description: "Choose a landscape photograph. Allow space for both 4:3 and 16:9 crops.",
+        description:
+          "Without a cover, the Journal card shows text only. Choose a landscape photograph with room for 4:3 and 16:9 crops.",
       },
     },
     { name: "content", type: "richText", required: true },
@@ -289,7 +335,7 @@ export const posts: CollectionConfig = {
       name: "publicationDate",
       label: "Publication date override",
       type: "date",
-      access: { create: editorial, update: editorial },
+      access: { create: editorial, update: editorial, read: editorial },
       admin: {
         position: "sidebar",
         date: { pickerAppearance: "dayAndTime" },

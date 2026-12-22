@@ -138,19 +138,6 @@
   display: block;
   margin-top: 0.4rem;
 }
-@media (max-width: 680px) {
-  body:has(.website-preview) .doc-controls.gutter {
-    top: 0;
-  }
-  body:has(.website-preview) .doc-controls__meta {
-    flex-wrap: wrap;
-    row-gap: 0.3rem;
-    width: 100%;
-  }
-  body:has(.website-preview) .doc-controls__meta::after {
-    display: none;
-  }
-}
 @media (max-width: 540px) {
   .website-frames {
     display: block;

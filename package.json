@@ -12,6 +12,7 @@
     "start": "next start -H 127.0.0.1 -p 3001",
     "payload": "payload",
     "typecheck": "tsc --noEmit",
+    "lint": "eslint src scripts tests integration --max-warnings 0",
     "create-admin": "payload run scripts/create-admin.ts",
     "import:journal": "payload run scripts/import-journal.ts",
     "seed:staging": "payload run scripts/seed-staging.ts",
@@ -29,16 +30,33 @@
     "@payloadcms/richtext-lexical": "3.96.0",
     "@payloadcms/ui": "3.96.0",
     "graphql": "16.15.0",
-    "next": "16.5.1",
+    "next": "16.5.2",
     "payload": "3.96.0",
     "react": "19.3.1",
     "react-dom": "19.3.1",
     "sharp": "0.35.6"
   },
+  "overrides": {
+    "@esbuild-kit/core-utils": {
+      "esbuild": "0.25.12"
+    },
+    "@lexical/headless": {
+      "happy-dom": "21.0.4"
+    },
+    "@payloadcms/db-postgres": {
+      "pg": "8.23.1"
+    },
+    "monaco-editor": {
+      "dompurify": "3.5.1"
+    }
+  },
   "devDependencies": {
+    "@eslint/js": "10.0.1",
     "@types/node": "^24.0.0",
     "@types/react": "^19.0.0",
     "@types/react-dom": "^19.0.0",
+    "@typescript-eslint/parser": "8.76.0",
+    "eslint": "10.17.0",
     "typescript": "^5.9.3"
   }
 }

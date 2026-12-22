@@ -6,6 +6,7 @@ import { analyze } from "../seo/analyze"
 import { descriptionFromCaption } from "./AltSuggestion"
 import { resolveCopy, site, slugFromTitle, validCanonical } from "../seo/defaults"
 import type { Media } from "../payload-types"
+import { useSlugCheck } from "./SlugCheck"
 import "./seo.css"
 
 function useValue<T>(key: string) {
@@ -54,6 +55,7 @@ function usePhotos(ids: string) {
 
 export function SeoReview() {
   const title = useText("title")
+  const availability = useSlugCheck()
   const { value: slug, setValue: setSlug } = useField<string>({ path: "slug" })
   const { value: focus, setValue: setFocus } = useField<string>({ path: "focusKeyword" })
   const { setValue: setAlt } = useField<string>({ path: "socialAlt" })
@@ -97,7 +99,10 @@ export function SeoReview() {
       copy.description.length >= 70 && copy.description.length <= 160,
       "Description between 70 and 160 characters",
     ],
-    [!!slug && validCanonical(copy.canonical), "Slug and canonical address set"],
+    [
+      availability === "available" && validCanonical(copy.canonical),
+      "Available slug and valid canonical address",
+    ],
     [!!focus?.trim() && focusCount > 0, "Focus phrase present in the article"],
     [
       metrics.hierarchy && (metrics.words < 300 || metrics.headings > 0),
@@ -135,11 +140,19 @@ export function SeoReview() {
             {copy.title.length} title characters · {copy.description.length} description characters
           </p>
           <strong>
-            {noIndex
-              ? "Noindex · excluded from sitemap"
-              : copy.canonical !== copy.url
-                ? "Alternate canonical · excluded from sitemap"
-                : "Eligible for indexing when published"}
+            {availability !== "available"
+              ? {
+                  checking: "Checking address…",
+                  empty: "Choose a slug to check availability",
+                  invalid: "Fix the slug format before publishing",
+                  unknown: "Availability unconfirmed. Save to check.",
+                  taken: "Address in use or reserved. Choose another slug.",
+                }[availability]
+              : noIndex
+                ? "Noindex · excluded from sitemap"
+                : copy.canonical !== copy.url
+                  ? "Alternate canonical · excluded from sitemap"
+                  : "Eligible for indexing when published"}
           </strong>
           {suggestion && suggestion !== slug && (
             <p>
@@ -181,7 +194,10 @@ export function SeoReview() {
       <ul>
         {checks.map(([ok, label]) => (
           <li key={label} data-met={ok}>
-            <b>{ok ? "✓" : "○"}</b> {label}
+            <b role="img" aria-label={ok ? "Met" : "Needs review"}>
+              {ok ? "✓" : "○"}
+            </b>{" "}
+            {label}
           </li>
         ))}
       </ul>

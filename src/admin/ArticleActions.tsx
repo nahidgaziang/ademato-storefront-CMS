@@ -2,6 +2,7 @@
 
 import { useAuth, useDocumentInfo, useFormModified, useFormProcessing } from "@payloadcms/ui"
 import { useState } from "react"
+import { ReviewPanel, useReview } from "./ReviewPanel"
 import type { User } from "../payload-types"
 
 export function ArticleActions() {
@@ -11,12 +12,14 @@ export function ArticleActions() {
   const processing = useFormProcessing()
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState("")
+  const review = useReview()
   const archived = Boolean(initialData?.archivedAt)
   const editor = user?.role === "administrator" || user?.role === "editor"
   if (!id)
     return (
       <p className="article-hint">
-        Save a draft to preview it{editor ? " or schedule publication" : ""}.
+        Save a draft to preview it
+        {editor ? " or schedule publication" : " and submit it for review"}.
       </p>
     )
   async function run(action: "copy" | "archive" | "restore") {
@@ -50,15 +53,22 @@ export function ArticleActions() {
         Preview saved article <span aria-hidden>↗</span>
       </a>
       {archived && <strong>Archived · Restore as a draft to edit</strong>}
+      <ReviewPanel key={id} review={review} />
       {modified && (
         <p className="article-hint">
           Preview shows the last saved version. Save changes before continuing.
         </p>
       )}
       <div>
-        <button type="button" disabled={modified || busy || processing} onClick={() => run("copy")}>
-          Duplicate
-        </button>
+        {review.canEdit && !(editor && review.state) && (
+          <button
+            type="button"
+            disabled={modified || busy || processing}
+            onClick={() => run("copy")}
+          >
+            Duplicate
+          </button>
+        )}
         {editor && (
           <button
             type="button"
@@ -69,7 +79,7 @@ export function ArticleActions() {
           </button>
         )}
       </div>
-      {editor && !modified && !archived && (
+      {editor && review.canPublish && !modified && !archived && (
         <p className="article-hint">
           To schedule the latest saved version, use the arrow beside Publish changes.
         </p>

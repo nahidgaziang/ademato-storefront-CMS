@@ -68,8 +68,18 @@ article blockquote p {
   margin: 0;
 }
 footer fieldset,
+footer input[type="email"],
 footer .grid > * {
   min-inline-size: 0;
+}
+@media (width < 26rem) {
+  footer form > .flex:has(> input[type="email"]) {
+    flex-direction: column;
+  }
+  footer form input[type="email"] {
+    flex: auto;
+    width: 100%;
+  }
 }
 article blockquote > p {
   font: inherit;

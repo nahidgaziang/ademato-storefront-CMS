@@ -31,6 +31,16 @@ async function api(path, { token, method = "GET", data, expected = [200, 201] } 
 }
 
 const denied = [401, 403, 404]
+async function review(path, token, action, note = "", expected = [200], previous) {
+  const route = path + "/review"
+  const snapshot = previous || (await api(route, { token }))
+  return api(route, {
+    token,
+    method: "POST",
+    expected,
+    data: { action, note, event: snapshot.history[0]?.id, updatedAt: snapshot.updatedAt },
+  })
+}
 async function preview(id, token, expected = 200) {
   const response = await fetch(base + "/preview/" + id, {
     headers: token ? { authorization: "JWT " + token } : {},
@@ -82,6 +92,40 @@ const content = {
   },
 }
 
+test("Staff pages use fresh nonces and private responses cannot be framed", async () => {
+  const nonces = new Set()
+  for (const path of ["/admin/login", "/admin/login", "/admin/forgot", "/preview/journal", "/api/posts"]) {
+    const response = await fetch(base + path, { redirect: "manual" })
+    const headers = response.headers
+    const policy = headers.get("content-security-policy") ?? ""
+    assert.match(policy, /frame-ancestors 'none'/)
+    assert.equal(headers.get("x-frame-options"), "DENY")
+    assert.equal(headers.get("x-content-type-options"), "nosniff")
+    assert.match(headers.get("cache-control") ?? "", /no-store/)
+    const html = await response.text()
+    if (path.startsWith("/admin/")) {
+      const scripts = policy.split(";").find((value) => value.trim().startsWith("script-src"))
+      assert.ok(scripts)
+      assert.doesNotMatch(scripts, /'unsafe-inline'/)
+      const nonce = scripts.match(/'nonce-([^']+)'/)?.[1]
+      assert.ok(nonce && !nonces.has(nonce))
+      assert.ok(html.includes('nonce="' + nonce + '"'))
+      nonces.add(nonce)
+    }
+  }
+})
+
+test("Password help directs staff to an administrator without offering disabled email resets", async () => {
+  const help = await fetch(base + "/admin/forgot", { redirect: "error" })
+  assert.equal(help.status, 200)
+  assert.match(help.headers.get("x-robots-tag") || "", /noindex/)
+  const html = await help.text()
+  assert.match(html, /Contact a CMS administrator/)
+  // Payload can stream this view as a React server component.
+  assert.ok(html.includes("/admin/login") && html.includes("Back to sign in"))
+  assert.doesNotMatch(html, /<input[^>]+type="email"/)
+})
+
 test("Private routes reject anonymous readers", async () => {
   for (const path of [
     "authors",
@@ -119,6 +163,8 @@ test("Storefront delivery follows publication, revisions, redirects and withdraw
     return res
   }
   const get = async (path) => (await read(path)).json()
+  await read("revisions?draft=true", 400)
+  assert.equal((await fetch(endpoint + "revisions")).status, 401)
   for (const authorization of ["", "Bearer incorrect", "JWT " + token]) {
     assert.equal((await fetch(endpoint + "journal", { headers: { authorization } })).status, 401)
   }
@@ -146,7 +192,7 @@ test("Storefront delivery follows publication, revisions, redirects and withdraw
   const title = "Daylight and the blue dial " + slug
   const cover = await upload(
     token,
-    await sharp({ create: { width: 200, height: 130, channels: 3, background: "#235" } })
+    await sharp({ create: { width: 720, height: 480, channels: 3, background: "#235" } })
       .png()
       .toBuffer(),
     "png"
@@ -173,9 +219,21 @@ test("Storefront delivery follows publication, revisions, redirects and withdraw
   const revise = (data, draft = false) =>
     api(record + (draft ? "?draft=true" : ""), { token, method: "PATCH", data })
   const route = "journal/" + slug
+  async function publishedMap() {
+    const response = await fetch(viewer + "/sitemap.xml")
+    assert.equal(response.status, 200)
+    assert.equal(response.headers.get("cache-tag"), "cms-sitemap")
+    const xml = await response.text()
+    assert.ok(xml.includes("/watches/"))
+    return xml
+  }
+  if (viewer) assert.ok(!(await publishedMap()).includes(slug))
   await read(route, 404)
   assert.ok(!JSON.stringify(await get("journal")).includes(slug))
   await revise({ ...data, _status: "published" })
+  const liveState = await get("revisions")
+  for (const tag of ["cms-post-" + slug, "cms-topic-the-market", "cms-sub-market-updates", "cms-journal", "cms-sitemap"])
+    assert.ok(liveState[tag], tag)
   const cards = await get("journal?category=the-market&subcategory=market-updates&limit=1")
   assert.equal(cards.items[0]?.title, title)
   assert.ok(!("content" in cards.items[0]))
@@ -185,6 +243,9 @@ test("Storefront delivery follows publication, revisions, redirects and withdraw
   else assert.equal(featured.selection, "manual")
   assert.ok((await get("categories")).items.some((d) => d.slug === "the-market"))
   const doc = await get(route)
+  const entry = (story) =>
+    "<loc>" + story.seo.url + "</loc><lastmod>" + story.modifiedAt + "</lastmod>"
+  if (viewer) assert.ok((await publishedMap()).includes(entry(doc)))
   assert.equal(doc.content[0].children[0].text, "Journal test paragraph")
   assert.doesNotMatch(
     JSON.stringify(doc),
@@ -195,6 +256,8 @@ test("Storefront delivery follows publication, revisions, redirects and withdraw
   assert.match((await read(asset)).headers.get("content-type"), /^image\//)
   await read(asset.slice(0, -32) + "0".repeat(32), 404)
   await revise({ title: "Private revision", slug: slug + "-next", _status: "draft" }, true)
+  assert.deepEqual(await get("revisions"), liveState)
+  if (viewer) assert.ok((await publishedMap()).includes(entry(doc)))
   assert.equal((await get(route)).title, title)
   await read(route + "-next", 404)
   if (viewer) {
@@ -207,18 +270,53 @@ test("Storefront delivery follows publication, revisions, redirects and withdraw
       assert.equal(markup.includes("Journal test paragraph"), url !== "/journal")
     }
     assert.equal((await fetch(viewer + doc.cover.src)).status, 200)
+    const small = doc.cover.src + "?w=320"
+    for (let repeat = 0; repeat < 2; repeat++) {
+      const variant = await fetch(viewer + small)
+      assert.equal(variant.status, 200)
+      assert.match(variant.headers.get("cache-control"), /no-store/)
+      assert.equal(variant.headers.get("cache-tag"), "cms-post-" + slug)
+      const meta = await sharp(Buffer.from(await variant.arrayBuffer())).metadata()
+      assert.equal(meta.width, 320)
+      assert.equal(meta.height, 213)
+    }
+    assert.equal((await fetch(viewer + doc.cover.src + "?w=321")).status, 400)
   }
   await revise({ title: "New title", slug: slug + "-next", noIndex: true, _status: "published" })
+  const movedState = await get("revisions")
+  assert.notEqual(movedState["cms-post-" + slug], liveState["cms-post-" + slug])
+  assert.ok(movedState["cms-post-" + slug + "-next"])
+  assert.equal(movedState["cms-placements"], liveState["cms-placements"])
+  if (viewer) {
+    const old = await fetch(viewer + "/" + route, { redirect: "manual" })
+    assert.equal(old.status, 308)
+    const next = await fetch(viewer + "/" + route + "-next")
+    assert.match(await next.text(), /New title/)
+    assert.ok(next.headers.get("cache-tag").split(",").includes("cms-post-" + slug + "-next"))
+    assert.ok(!(await (await fetch(viewer + "/journal")).text()).includes(title))
+  }
   assert.equal((await read(route, 308)).headers.get("location"), "/" + route + "-next")
   assert.equal((await get(route + "-next")).seo.noIndex, true)
   assert.ok(!JSON.stringify(await get("sitemap")).includes(slug))
+  if (viewer) {
+    assert.ok(!(await publishedMap()).includes(slug))
+    await revise({ noIndex: false, _status: "published" })
+    const currentStory = await get(route + "-next")
+    const xml = await publishedMap()
+    assert.ok(xml.includes(entry(currentStory)))
+    assert.ok(!xml.includes("<loc>" + doc.seo.url + "</loc>"))
+    assert.notEqual(currentStory.modifiedAt, doc.modifiedAt)
+  }
   await read(asset, 404)
+  if (viewer) assert.equal((await fetch(viewer + doc.cover.src + "?w=320")).status, 404)
   const current = (await get(route + "-next")).cover.src
   await api(record + "/archive", { token, method: "POST" })
   await read(route, 404)
   await read(route + "-next", 404)
   await read(current.replace("/editorial-media/", ""), 404)
   if (viewer) {
+    assert.ok(!(await publishedMap()).includes(slug))
+    assert.equal((await fetch(viewer + current + "?w=320")).status, 404)
     assert.equal((await fetch(viewer + "/" + route + "-next")).status, 404)
     assert.equal((await fetch(viewer + current)).status, 404)
   }
@@ -330,14 +428,21 @@ test("Editors curate live stories, tables, action buttons and watch links", asyn
     views.push(
       await (await fetch(process.env.STOREFRONT_TEST_ORIGIN + "/journal/" + a.slug)).text()
     )
-  for (const page of views) {
+  for (const [index, page] of views.entries()) {
+    // Staff previews link out. The integrated reader keeps shopping local.
+    const origin = index === 0 ? "https://www.adematowatches.com" : ""
     assert.match(page, /<table/)
-    assert.ok(page.includes('href="https://www.adematowatches.com' + watch + '"'))
-    assert.ok(page.includes('href="https://www.adematowatches.com/shop"'))
+    assert.ok(page.includes('href="' + origin + watch + '"'))
+    assert.ok(page.includes('href="' + origin + '/shop"'))
   }
   await api("posts/" + b.id + "/archive", { token, method: "POST" })
   assert.notEqual((await get("featured")).menu?.slug, b.slug)
   assert.ok(!(await get("journal/" + a.slug)).related.some((item) => item.slug === b.slug))
+  if (process.env.STOREFRONT_TEST_ORIGIN) {
+    const page = await fetch(process.env.STOREFRONT_TEST_ORIGIN + "/journal/" + a.slug)
+    assert.equal(page.status, 200)
+    assert.ok(!(await page.text()).includes('href="/journal/' + b.slug + '"'))
+  }
 })
 
 test("Published SEO, private social images, sitemap visibility and redirect history", async (t) => {
@@ -700,6 +805,9 @@ test("Editorial roles, draft ownership and published revisions", async (t) => {
   assert.equal(doc._status, "draft")
   assert.equal(doc.createdBy, author.user.id)
   assert.ok(!doc.author && !doc.publishedAt && !doc.publicationDate)
+  await review(path, author.token, "submitted", "", [400])
+  await api(path + "/review", { expected: denied })
+  await api(path + "/review", { token: other.token, expected: denied })
   assert.match(await preview(articleId, author.token), /Field notes/)
   assert.doesNotMatch(await preview(articleId, null, 404), /Field notes/)
   assert.doesNotMatch(await preview(articleId, other.token, 404), /Field notes/)
@@ -715,6 +823,17 @@ test("Editorial roles, draft ownership and published revisions", async (t) => {
   })
   assert.equal(assigned.author, bylineId)
   assert.equal(assigned.subcategory, topic.id)
+  const checkSlug = (token, slug, id, expected = [200]) =>
+    api("posts/check-slug", { method: "POST", token, data: { slug, id }, expected })
+  await checkSlug(null, data.slug, undefined, denied)
+  await checkSlug(author.token, "Not a slug", undefined, [400])
+  await checkSlug(other.token, data.slug, articleId, denied)
+  assert.deepEqual(await checkSlug(author.token, data.slug, articleId), { available: true })
+  assert.deepEqual(await checkSlug(editor.token, data.slug, articleId), { available: true })
+  assert.deepEqual(await checkSlug(other.token, "fresh-" + randomUUID()), { available: true })
+  for (const slug of [data.slug, category.slug, "rolex-daytona-investment-guide"]) {
+    assert.deepEqual(await checkSlug(other.token, slug), { available: false })
+  }
   await dashboardStatus(editor.token, articleId, "Draft")
   await api(path + "?draft=true", {
     method: "PATCH",
@@ -764,19 +883,123 @@ test("Editorial roles, draft ownership and published revisions", async (t) => {
     expected: denied,
   })
   await api(path, { method: "DELETE", token: author.token, expected: denied })
+  const publish = { method: "PATCH", token: editor.token, data: { _status: "published" } }
+  await api(path, { ...publish, expected: [409] })
+  const old = await api(path + "/review", { token: author.token })
+  await api(path + "?draft=true", {
+    method: "PATCH",
+    token: author.token,
+    data: { ...data, author: bylineId, _status: "draft" },
+  })
+  await review(path, author.token, "submitted", "", [409], old)
+  await review(path, author.token, "submitted", "Check the byline")
+  await dashboardStatus(editor.token, articleId, "Pending review")
+  await dashboardStatus(author.token, articleId, "Pending review")
+  const list = async (token, state) => {
+    const page = await fetch(base + "/admin/collections/posts?review=" + state, {
+      headers: { authorization: "JWT " + token },
+    })
+    assert.equal(page.status, 200)
+    return (await page.text()).split("<tbody>")[1]?.split("</tbody>")[0] || ""
+  }
+  const row = 'data-id="' + articleId + '"'
+  const submitted = await list(editor.token, "submitted")
+  assert.ok(submitted.includes(row) && submitted.includes("Pending review"))
+  assert.ok(!(await list(other.token, "submitted")).includes(row))
+  assert.ok(!(await list(editor.token, "approved")).includes(row))
+  const pending = await api(path + "/review", { token: editor.token })
+  assert.equal(pending.history[0].note, "Check the byline")
+  await review(path, author.token, "approved", "", [403])
+  await review(path, editor.token, "rejected", "No", [403])
+  await review(path, admin.token, "rejected", " ", [400])
+  await review(path, admin.token, "rejected", "x".repeat(2001), [400])
+  await review(path, other.token, "approved", "", denied, pending)
+  await review(path, editor.token, "changes", "", [400])
+  await review(path, author.token, "submitted", "", [403])
+  await api(path, { ...publish, expected: [409] })
+  const edit = {
+    method: "PATCH",
+    token: author.token,
+    data: { excerpt: "Revised", _status: "draft" },
+  }
+  await api(path + "?draft=true", { ...edit, expected: [409] })
+  const decisions = await Promise.all(
+    [editor, admin].map(({ token }) =>
+      review(path, token, "changes", "Update the excerpt", [200, 409], pending)
+    )
+  )
+  assert.equal(decisions.filter((response) => response.state === "changes").length, 1)
+  await review(path, admin.token, "approved", "", [409], pending)
+  await dashboardStatus(author.token, articleId, "Changes requested")
+  await api(path + "?draft=true", edit)
+  await review(path, author.token, "submitted")
+  await review(path, admin.token, "rejected", "Outside the brief")
+  await dashboardStatus(author.token, articleId, "Rejected")
+  assert.ok((await list(author.token, "rejected")).includes(row))
+  assert.ok(!(await list(editor.token, "submitted")).includes(row))
+  const rejected = await api(path + "/review", { token: author.token })
+  assert.equal(rejected.history[0].note, "Outside the brief")
+  assert.deepEqual(rejected.actions, [])
+  await dashboardStatus(editor.token, articleId, "Rejected")
+  for (const account of [author, editor, admin])
+    await api(path + "/copy", { method: "POST", token: account.token, expected: [409] })
+  const revisions = await api("posts/versions?where[parent][equals]=" + articleId, {
+    token: editor.token,
+  })
+  await api("posts/versions/" + revisions.docs[0].id, {
+    method: "POST",
+    token: editor.token,
+    expected: [409],
+  })
+  await api(path + "?draft=true", { ...edit, expected: [409] })
+  await api(path, { ...publish, expected: [409] })
+  await review(path, author.token, "submitted", "", [403])
+  await review(path, editor.token, "changes", "Again", [403])
+  await api(path + "/archive", { method: "POST", token: admin.token })
+  await api(path + "/restore", { method: "POST", token: admin.token })
+  await api(path, { ...publish, expected: [409] })
+  await review(path, admin.token, "changes", "Revise the scope")
+  await review(path, author.token, "submitted")
+  await review(path, editor.token, "approved")
+  await dashboardStatus(editor.token, articleId, "Approved")
+  await api(path + "?draft=true", { ...edit, expected: [409] })
+  await api(path, { ...publish, data: { ...publish.data, title: "Swapped" }, expected: [409] })
+  await review(path, admin.token, "rejected", "Hold for next issue")
+  await review(path, admin.token, "changes", "Now in scope")
+  await review(path, author.token, "submitted")
+  await review(path, admin.token, "approved")
   const { doc: live } = await api(path, {
     method: "PATCH",
     token: editor.token,
-    data: { ...data, _status: "published", publishedAt: "2001-01-01T00:00:00.000Z" },
+    data: { _status: "published", publishedAt: "2001-01-01T00:00:00.000Z" },
   })
+  assert.equal(live.excerpt, "Revised")
+  if (process.env.STOREFRONT_READ_TOKEN) {
+    const delivery = await fetch(base + "/api/storefront/journal/" + data.slug, {
+      headers: { Authorization: "Bearer " + process.env.STOREFRONT_READ_TOKEN },
+    })
+    assert.equal(delivery.status, 200)
+    assert.doesNotMatch(
+      await delivery.text(),
+      /Outside the brief|Update the excerpt|Hold for next issue|article_reviews/
+    )
+  }
+  await api(path + "/review", { token: author.token, expected: denied })
   assert.equal(live._status, "published")
   await dashboardStatus(editor.token, articleId, "Published")
   assert.ok(live.publishedAt)
   assert.notEqual(live.publishedAt, "2001-01-01T00:00:00.000Z")
   const events = await api(
-    "activity?where[resource][equals]=posts&where[record][equals]=" + articleId,
+    "activity?where[resource][equals]=posts&where[record][equals]=" + articleId + "&limit=100",
     { token: admin.token }
   )
+  for (const action of ["Pending review", "Changes requested", "Approved", "Rejected"]) {
+    assert.ok(events.docs.some((entry) => entry.action === action))
+  }
+  assert.ok(events.docs.some((entry) =>
+    entry.action === "Rejected" && entry.actor === "administrator #" + admin.user.id
+  ))
+  assert.doesNotMatch(JSON.stringify(events.docs), /Outside the brief|Hold for next issue/)
   assert.ok(
     events.docs.some(
       (entry) => entry.action === "publish" && entry.actor === "editor #" + editor.user.id
@@ -1012,11 +1235,11 @@ test("Media access, image processing, placement and revision protection", async 
   await locked()
   const lookup = async (collection, slug) =>
     (await api(collection + "?where[slug][equals]=" + slug, { token: editor })).docs[0].id
-  const { doc: live } = await api("posts/" + post + "?depth=0", {
+  await api("posts/" + post + "?draft=true&depth=0", {
     method: "PATCH",
     token: editor,
     data: {
-      _status: "published",
+      _status: "draft",
       excerpt: "Photo essay",
       author: await lookup("authors", "ademato-editorial"),
       category: await lookup("categories", "the-market"),
@@ -1025,6 +1248,13 @@ test("Media access, image processing, placement and revision protection", async 
       coverImage: cover.id,
       gallery: [gallery.id],
     },
+  })
+  await review("posts/" + post, contributor, "submitted")
+  await review("posts/" + post, editor, "approved")
+  const { doc: live } = await api("posts/" + post + "?depth=0", {
+    method: "PATCH",
+    token: editor,
+    data: { _status: "published" },
   })
   assert.equal(live._status, "published")
   await locked()

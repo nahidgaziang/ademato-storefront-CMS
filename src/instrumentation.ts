@@ -6,6 +6,7 @@ export async function register() {
   ) {
     const { getPayload } = await import("payload")
     const { default: config } = await import("@payload-config")
-    await getPayload({ config, cron: true })
+    const { startDelivery } = await import("./cache/worker")
+    startDelivery(await getPayload({ config, cron: true }))
   }
 }

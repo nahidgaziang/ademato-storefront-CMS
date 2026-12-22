@@ -176,6 +176,9 @@ export interface TopicPath {
  */
 export interface User {
   id: number;
+  /**
+   * Contributors submit drafts. Editors review and publish. Administrators can also reject submissions, reopen them and manage accounts.
+   */
   role: 'administrator' | 'editor' | 'contributor';
   updatedAt: string;
   createdAt: string;
@@ -210,13 +213,10 @@ export interface Post {
   readingMinutes?: number | null;
   archivedAt?: string | null;
   title: string;
-  /**
-   * Use lowercase words separated by hyphens.
-   */
   slug: string;
   excerpt: string;
   /**
-   * Choose a landscape photograph. Allow space for both 4:3 and 16:9 crops.
+   * Without a cover, the Journal card shows text only. Choose a landscape photograph with room for 4:3 and 16:9 crops.
    */
   coverImage?: (number | null) | Media;
   content: {

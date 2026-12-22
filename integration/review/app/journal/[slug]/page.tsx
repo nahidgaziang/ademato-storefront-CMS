@@ -1,9 +1,8 @@
 import type { Metadata } from "next"
 import Link from "../../link"
-import Image from "next/image"
+import Image from "../../journal-image"
 import { ArrowLeft } from "lucide-react"
 import { CategoryListing } from "../../../components/journal/category-listing"
-import { JOURNAL_HERO_BLUR } from "@/lib/hero-blur"
 import { categoryHref, subcategoryHref, position } from "../../catalog"
 import { date as fmtDate, directory, detail, listing, pageNumber } from "../../content"
 import { articleMetadata, sectionMetadata, StructuredData } from "../../seo"
@@ -57,7 +56,7 @@ export default async function JournalPostPage({ params, searchParams }: Props) {
         </Link>
 
         {cat && (
-          <p className="mb-5 font-sans text-[11px] font-medium tracking-[0.28em] uppercase">
+          <p className="mb-5 text-balance font-sans text-[11px] font-medium tracking-[0.28em] uppercase">
             <Link
               href={categoryHref(cat)}
               className="text-gold-readable hover:text-foreground transition-colors"
@@ -79,19 +78,21 @@ export default async function JournalPostPage({ params, searchParams }: Props) {
             )}
           </p>
         )}
-        <h1 className="text-foreground font-serif text-[36px] leading-[1.05] font-light tracking-[-0.01em] md:text-[52px] lg:text-[60px]">
+        <h1 className="text-foreground text-balance font-serif text-[36px] leading-[1.05] font-light tracking-[-0.01em] md:text-[52px] lg:text-[60px]">
           {post.title}
         </h1>
         <p className="text-muted-foreground mx-auto mt-6 max-w-xl font-serif text-[20px] leading-[1.5] font-light italic lg:text-[22px]">
           {post.excerpt}
         </p>
 
-        <div className="text-muted-foreground mt-8 flex items-center justify-center gap-3 font-sans text-[12px] tracking-wide">
-          <span>{post.author}</span>
-          <span className="bg-border h-3 w-px" aria-hidden="true" />
-          <span>{fmtDate(post.publishedAt)}</span>
-          <span className="bg-border h-3 w-px" aria-hidden="true" />
-          <span>{post.readingMinutes} min read</span>
+        <div className="text-muted-foreground mt-8 flex flex-wrap items-center justify-center gap-x-3 gap-y-1.5 font-sans text-xs tracking-wide">
+          {post.author && <span className="max-sm:basis-full">{post.author}</span>}
+          <span className="inline-flex items-center gap-3">
+            {post.author && <span className="bg-border hidden h-3 w-px sm:block" aria-hidden="true" />}
+            <time dateTime={post.publishedAt}>{fmtDate(post.publishedAt)}</time>
+            <span className="bg-border h-3 w-px" aria-hidden="true" />
+            <span>{post.readingMinutes} min read</span>
+          </span>
         </div>
       </header>
 
@@ -102,12 +103,12 @@ export default async function JournalPostPage({ params, searchParams }: Props) {
             <Image
               src={post.cover.src}
               alt={post.cover.alt}
+              width={post.cover.width}
+              height={post.cover.height}
               style={position(post.cover)}
               fill
               priority
-              placeholder="blur"
-              blurDataURL={JOURNAL_HERO_BLUR}
-              sizes="(min-width: 1024px) 1060px, 95vw"
+              sizes="(min-width: 1100px) 1036px, (min-width: 1024px) calc(100vw - 64px), calc(100vw - 40px)"
               className="object-cover"
             />
             <div className="pointer-events-none absolute inset-0 ring-1 ring-black/5 ring-inset" />
@@ -136,9 +137,11 @@ export default async function JournalPostPage({ params, searchParams }: Props) {
                     <Image
                       src={p.cover.src}
                       alt={p.cover.alt}
+                      width={p.cover.width}
+                      height={p.cover.height}
                       style={position(p.cover)}
                       fill
-                      sizes="(min-width: 768px) 520px, 95vw"
+                      sizes="(min-width: 1100px) 494px, (min-width: 768px) 45vw, calc(100vw - 40px)"
                       className="object-cover transition-transform duration-[1.2s] ease-out group-hover:scale-[1.04]"
                     />
                     <div className="pointer-events-none absolute inset-0 ring-1 ring-black/5 ring-inset" />

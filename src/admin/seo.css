@@ -52,6 +52,7 @@
 .seo-share {
   background: white;
   color: #41464d;
+  border: 1px solid var(--theme-elevation-150);
   border-radius: 6px;
   display: flex;
   flex-direction: column;
@@ -100,4 +101,13 @@
 }
 .seo-review button:hover {
   background: var(--theme-elevation-150);
+}
+@media (max-width: 480px) {
+  .seo-review,
+  .seo-result {
+    padding: 0.9rem;
+  }
+  .seo-result strong {
+    font-size: 18px;
+  }
 }

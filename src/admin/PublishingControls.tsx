@@ -8,16 +8,23 @@ import {
   useDocumentInfo,
 } from "@payloadcms/ui"
 import type { User } from "../payload-types"
+import { useReview } from "./ReviewPanel"
 
 function useCanPublish() {
   const { user } = useAuth<User>()
   const { initialData } = useDocumentInfo()
-  return !initialData?.archivedAt && (user?.role === "editor" || user?.role === "administrator")
+  const { canPublish } = useReview()
+  return (
+    canPublish &&
+    !initialData?.archivedAt &&
+    (user?.role === "editor" || user?.role === "administrator")
+  )
 }
 
 export function SaveDraft() {
   const { initialData } = useDocumentInfo()
-  return initialData?.archivedAt ? null : <SaveDraftButton />
+  const { canEdit } = useReview()
+  return !canEdit || initialData?.archivedAt ? null : <SaveDraftButton />
 }
 
 export function Publish() {
