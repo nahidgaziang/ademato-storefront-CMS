@@ -25,6 +25,7 @@ import { featured, liveArticles } from "./collections/curation"
 import { activity, audited } from "./collections/activity"
 import { topicPaths } from "./collections/topicPaths"
 import { editorialBlocks } from "./collections/blocks"
+import { protectLocks } from "./collections/locks"
 import { authors, categories, subcategories } from "./collections/journal"
 import { isWritableLink, linkMessage } from "./editorialLinks"
 
@@ -184,4 +185,4 @@ export default buildConfig({
     ],
   }),
   typescript: { outputFile: `${import.meta.dirname}/payload-types.ts` },
-})
+}).then(protectLocks)

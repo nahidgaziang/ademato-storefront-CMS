@@ -61,6 +61,15 @@ Problems found and corrected:
 
 - In the review storefront, the price, similar watch, concierge and sell forms did nothing when a field was wrong. The forms library could not read the errors of the newer validation library. It is now a compatible version, and the commerce verifier checks for this.
 
+An access review on 22 December 2026 tightened four rules:
+
+- Editors can no longer filter or sort by the email addresses and roles of other staff.
+- An editing lock now needs permission to edit that record, and only its holder can release it.
+- Failed sign-ins get one message after the same delay.
+- The measurements stored with a photograph always come from the file.
+
+All 35 automated cases then passed with none skipped, and two of them cover these rules. The lock made by opening an edit page was checked separately against the running CMS.
+
 Checked without further problems: access for each role and for visitors on every collection, account lockout and password rules, response headers, hostile text and uploads, the review flow, versions, bulk actions, featured articles, website images, search metadata, structured data, the sitemap, redirects and withdrawal. The 21 staff screens and the public Journal had no page-level overflow at six widths.
 
 Known limits:

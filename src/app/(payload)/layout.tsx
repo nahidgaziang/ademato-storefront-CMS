@@ -7,6 +7,7 @@ import { handleServerFunctions, RootLayout } from "@payloadcms/next/layouts"
 import type { ServerFunctionClient } from "payload"
 import type { ReactNode } from "react"
 import { importMap } from "./admin/importMap"
+import { formState } from "../../admin/formState"
 import { scheduleArticle } from "../../admin/schedule"
 
 const serverFunction: ServerFunctionClient = async (args) => {
@@ -15,7 +16,7 @@ const serverFunction: ServerFunctionClient = async (args) => {
     ...args,
     config,
     importMap,
-    serverFunctions: { "schedule-publish": scheduleArticle },
+    serverFunctions: { "form-state": formState, "schedule-publish": scheduleArticle },
   })
 }
 

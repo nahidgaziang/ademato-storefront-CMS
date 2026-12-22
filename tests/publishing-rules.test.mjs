@@ -366,3 +366,80 @@ test("Topics deliver their own search copy", async (t) => {
   const topic = items.find((item) => item.slug === "the-market")
   assert.deepEqual([topic.seoTitle, topic.metaDescription], Object.values(copy))
 })
+
+test("Failed sign-ins look the same whether or not the account exists", async (t) => {
+  const token = await signIn(email, password)
+  const known = randomUUID() + "@example.test"
+  const secret = randomUUID()
+  const account = { email: known, password: secret, role: "editor" }
+  const { doc } = await ok("users", { token, method: "POST", data: account })
+  cleaner(t)("users/" + doc.id, token)
+  const attempt = async (address, value) => {
+    const started = Date.now()
+    const data = { email: address, password: value }
+    const { status, message } = await call("users/login", { method: "POST", data })
+    assert.ok(Date.now() - started >= 950)
+    return { status, message }
+  }
+  const unknown = await attempt(randomUUID() + "@example.test", secret)
+  assert.equal(unknown.status, 401)
+  for (let count = 0; count < 6; count++) assert.deepEqual(await attempt(known, "wrong"), unknown)
+  // The account is locked by now, so the right password gets the same answer.
+  assert.deepEqual(await attempt(known, secret), unknown)
+})
+
+test("Staff details, editing locks and photo measurements stay protected", async (t) => {
+  const token = await signIn(email, password)
+  const clean = cleaner(t)
+  async function staff(role) {
+    const data = { email: randomUUID() + "@example.test", password: randomUUID(), role }
+    const { doc } = await ok("users", { token, method: "POST", data })
+    clean("users/" + doc.id, token)
+    return { id: doc.id, email: data.email, token: await signIn(data.email, data.password) }
+  }
+  const editor = await staff("editor")
+  const writer = await staff("contributor")
+  for (const field of ["email", "role"]) {
+    const queries = [
+      "posts?limit=1&sort=createdBy." + field,
+      "posts?limit=1&where[createdBy." + field + "][exists]=true",
+      "posts/versions?limit=1&sort=version.createdBy." + field,
+    ]
+    for (const query of queries) {
+      await refused(/cannot be queried/, query, { token: editor.token })
+      await ok(query, { token })
+    }
+  }
+  const { user } = (await ok("users/me", { token: writer.token })).json
+  assert.deepEqual([user.email, user.role], [writer.email, "contributor"])
+
+  const { create } = await articles(token, clean)
+  const article = await create("published")
+  const holder = (value) => ({ user: { relationTo: "users", value } })
+  const lock = { document: { relationTo: "posts", value: article.id }, ...holder(editor.id) }
+  for (const account of [writer, editor]) {
+    const options = { token: account.token, method: "POST", data: lock }
+    assert.equal((await call("payload-locked-documents", options)).status, 403)
+  }
+
+  const bytes = await sharp({ create: { width: 640, height: 480, channels: 3, background: "#254" } })
+    .jpeg()
+    .toBuffer()
+  const form = new FormData()
+  form.append("file", new Blob([bytes], { type: "image/jpeg" }), "dial.jpg")
+  form.append("_payload", JSON.stringify({ alt: "Blue dial" }))
+  const photo = (await ok("media", { token: editor.token, method: "POST", form })).doc
+  clean("media/" + photo.id, token)
+  const data = { caption: "Dial", width: 9, height: 9, filesize: 9, mimeType: "image/png" }
+  const saved = (await ok("media/" + photo.id, { token: editor.token, method: "PATCH", data })).doc
+  assert.deepEqual(
+    [saved.caption, saved.width, saved.height, saved.filesize, saved.mimeType],
+    ["Dial", 640, 480, photo.filesize, "image/jpeg"]
+  )
+  for (const [query, data] of [["", { focalX: "left" }], ["?uploadEdits[focalPoint][x]=left", {}]])
+    await refused(/focal point/, "media/" + photo.id + query, {
+      token: editor.token,
+      method: "PATCH",
+      data,
+    })
+})

@@ -158,6 +158,15 @@ export const media: CollectionConfig = {
           }
         }
         if (operation === "create" || operation === "update") await validateImage(req)
+        if (operation !== "update" || !("data" in args) || !args.data) return
+        const { focalX, focalY } = args.data
+        const { x, y }: { x?: unknown; y?: unknown } =
+          edits && typeof edits === "object" && "focalPoint" in edits ? (edits.focalPoint ?? {}) : {}
+        // Payload stores these unchecked, and one that is not a number breaks sharing images.
+        if ([focalX, focalY, x, y].some((value) => Number.isNaN(Number(value ?? 50))))
+          throw new APIError("Choose a focal point inside the photograph.", 400)
+        // These describe the stored file. Payload measures a new one after this step.
+        for (const key of ["width", "height", "filesize", "mimeType"]) delete args.data[key]
       },
     ],
     beforeDelete: [

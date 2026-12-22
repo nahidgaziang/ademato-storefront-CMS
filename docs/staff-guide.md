@@ -8,7 +8,7 @@ Sign in with your own staff account at the dashboard address supplied by your ad
 
 - **Contributors** write and preview their own drafts. They can use existing photographs and bylines. Choose **Submit for review** on a saved draft. Track it in **My submissions** or **Changes requested** on the dashboard.
 - **Editors** can request revisions, approve, publish, schedule, manage photographs and update the Journal. Once an article is scheduled or has been published, ask an editor to make changes.
-- **Administrators** can also reject and reopen submissions, manage accounts and check activity history. Add each person's **Name** under **Users** so reviews and history show who acted. Contact one for a password reset. Passwords need at least 12 characters. Five failed sign-in attempts lock the account for 15 minutes.
+- **Administrators** can also reject and reopen submissions, manage accounts and check activity history. Add each person's **Name** under **Users** so reviews and history show who acted. Contact one for a password reset. Passwords need at least 12 characters. Five failed sign-in attempts lock the account for 15 minutes. A locked account shows the same message as a wrong password. An administrator can unlock it sooner.
 
 ### Start a draft
 
