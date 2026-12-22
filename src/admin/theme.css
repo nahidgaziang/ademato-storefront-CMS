@@ -170,11 +170,18 @@ html[data-theme="dark"] {
 .template-default__nav-toggler-wrapper:has(.nav-toggler--is-open) {
   transform: translateX(calc(var(--nav-width) - 100% - 0.4rem));
 }
+/* On phones and tablets the menu has its own close button, which would sit on the logo. */
+.nav__mobile-close {
+  /* The menu is one gutter narrower than the screen, and this row starts one gutter in. */
+  margin-inline: auto calc(var(--gutter-h) * 2);
+}
+.nav__mobile-close .hamburger,
 .template-default__nav-toggler-wrapper .nav-toggler--is-open .hamburger {
   background: transparent;
   color: var(--ademato-cream);
   box-shadow: 0 0 0 1px rgb(247 244 239 / 28%);
 }
+.nav__mobile-close:is(:hover, :focus-visible) .hamburger,
 .template-default__nav-toggler-wrapper .nav-toggler--is-open .hamburger:hover {
   background: var(--ademato-green-hover);
 }

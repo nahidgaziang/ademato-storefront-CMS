@@ -24,6 +24,7 @@ const names: Record<string, string> = {
   "thead .checkbox-input input": "Select all",
   "tbody .checkbox-input input": "Select this entry",
   ".clear-indicator": "Clear",
+  ".nav__mobile-close": "Close menu",
 }
 
 function name() {
