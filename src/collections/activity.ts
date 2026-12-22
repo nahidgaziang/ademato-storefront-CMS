@@ -1,5 +1,6 @@
 import type { CollectionConfig, PayloadRequest } from "payload"
 import { beforePublication, afterPublication } from "../cache/publication"
+import { refuseOutdatedSave } from "./outdatedSave"
 
 // Preserve staff and document IDs after deletion. Do not copy user credentials,
 // article bodies, email addresses, or other private fields into the history.
@@ -71,6 +72,14 @@ export function audited(config: CollectionConfig): CollectionConfig {
     ...config,
     hooks: {
       ...hooks,
+      beforeValidate: [
+        // A failed sign-in or an unlock also changes the saved time of a staff account.
+        ({ data, originalDoc, req }) => {
+          if (observe) refuseOutdatedSave(data, originalDoc, req)
+          return data
+        },
+        ...(hooks.beforeValidate ?? []),
+      ],
       beforeChange: [...(observe ? [beforePublication] : []), ...(hooks.beforeChange ?? [])],
       beforeDelete: [...(observe ? [beforePublication] : []), ...(hooks.beforeDelete ?? [])],
       beforeOperation: [

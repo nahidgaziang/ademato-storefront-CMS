@@ -63,6 +63,7 @@ function editorialAdmin(collection: CollectionConfig): CollectionConfig {
           ...edit,
           beforeDocumentControls: [
             "/admin/EditorialControls#CreationHeading",
+            "/admin/PublishingControls#SavedTime",
             ...(edit?.beforeDocumentControls ?? []),
           ],
         },

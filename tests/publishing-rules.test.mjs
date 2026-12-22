@@ -191,6 +191,51 @@ test("An article can always be withdrawn, edited and restored after its links go
   }
 })
 
+test("A page opened before newer work cannot replace it", async (t) => {
+  const token = await signIn(email, password)
+  const clean = cleaner(t)
+  const { create } = await articles(token, clean)
+  // The staff pages send a form. Other clients send JSON.
+  const save = (path, data, method = "PATCH") => {
+    const form = new FormData()
+    form.set("_payload", JSON.stringify(data))
+    return call(path, { token, method, form })
+  }
+  const { id } = await create("published")
+  const author = await ok("authors", {
+    token,
+    method: "POST",
+    data: { name: "Review desk", slug: "desk-" + randomUUID() },
+  })
+  clean("authors/" + author.doc.id, token)
+  const pages = [
+    ["posts/" + id + "?draft=true", "title"],
+    ["authors/" + author.doc.id, "name"],
+  ]
+  for (const [path, field] of pages) {
+    const opened = (await ok(path, { token })).json
+    const saved = await save(path, { [field]: "Newer work", updatedAt: opened.updatedAt })
+    assert.equal(saved.status, 200)
+    const outdated = await save(path, { [field]: "Older page", updatedAt: opened.updatedAt })
+    assert.equal(outdated.status, 409)
+    assert.match(outdated.message, /out of date/)
+    const current = (await ok(path, { token })).json
+    assert.equal(current[field], "Newer work")
+    assert.equal((await save(path, { [field]: "Next", updatedAt: current.updatedAt })).status, 200)
+  }
+  // Reverting sends the published copy back, although the draft is newer.
+  const published = (await ok(`posts/${id}?depth=0`, { token })).json
+  await ok("posts/" + id, { token, method: "PATCH", data: published })
+  const { docs } = (await ok("posts/versions?sort=createdAt&where[parent][equals]=" + id, { token }))
+    .json
+  await ok("posts/versions/" + docs[0].id, { token, method: "POST", data: {} })
+  const settings = (await ok("globals/featured?depth=0", { token })).json
+  if (settings.updatedAt) {
+    const older = new Date(Date.parse(settings.updatedAt) - 1000).toISOString()
+    assert.equal((await save("globals/featured", { updatedAt: older }, "POST")).status, 409)
+  }
+})
+
 test("Drafts and publication reject impossible article details", async (t) => {
   const token = await signIn(email, password)
   const { create, data } = await articles(token, cleaner(t))

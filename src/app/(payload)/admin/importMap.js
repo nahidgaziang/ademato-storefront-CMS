@@ -1,5 +1,6 @@
 import { MobileList as MobileList_c0056f2520d6b595cc2270f298c942dd } from '../../../admin/EditorialControls'
 import { CreationHeading as CreationHeading_c0056f2520d6b595cc2270f298c942dd } from '../../../admin/EditorialControls'
+import { SavedTime as SavedTime_9a69fbb676b1948749e0bbfeabaa2323 } from '../../../admin/PublishingControls'
 import { ArticleActions as ArticleActions_f73494e84da2e2cbc2b9267d622e7707 } from '../../../admin/ArticleActions'
 import { ReviewCell as ReviewCell_c0056f2520d6b595cc2270f298c942dd } from '../../../admin/EditorialControls'
 import { SlugHint as SlugHint_f654c7273e1d13143c377f2fe3b4e771 } from '../../../admin/SlugCheck'
@@ -55,6 +56,7 @@ import { CollectionCards as CollectionCards_f9c02e79a4aed9a3924487c0cd4cafb1 } f
 export const importMap = {
   "/admin/EditorialControls#MobileList": MobileList_c0056f2520d6b595cc2270f298c942dd,
   "/admin/EditorialControls#CreationHeading": CreationHeading_c0056f2520d6b595cc2270f298c942dd,
+  "/admin/PublishingControls#SavedTime": SavedTime_9a69fbb676b1948749e0bbfeabaa2323,
   "/admin/ArticleActions#ArticleActions": ArticleActions_f73494e84da2e2cbc2b9267d622e7707,
   "/admin/EditorialControls#ReviewCell": ReviewCell_c0056f2520d6b595cc2270f298c942dd,
   "/admin/SlugCheck#SlugHint": SlugHint_f654c7273e1d13143c377f2fe3b4e771,
