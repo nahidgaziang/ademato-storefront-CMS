@@ -439,6 +439,56 @@
 .article-detail time {
   font-weight: 500;
 }
+.article-detail p {
+  margin: 0;
+}
+.article-detail button {
+  justify-self: start;
+  margin-block: 0.35rem;
+  background: transparent;
+  color: inherit;
+  border: 1px solid var(--theme-elevation-300);
+}
+.article-detail button:hover {
+  background: var(--theme-elevation-100);
+}
+
+/* Watch listing block */
+.watch-field {
+  display: grid;
+  gap: 0.9rem;
+}
+.watch-field > * {
+  margin: 0;
+}
+.watch-field .field-label {
+  display: grid;
+  gap: 0.4rem;
+  max-width: none;
+}
+.watch-matches {
+  display: grid;
+  max-height: 17rem;
+  overflow-y: auto;
+  border: 1px solid var(--theme-elevation-200);
+  border-radius: 10px;
+}
+.watch-matches button {
+  padding: 0.6rem 0.9rem;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: start;
+  text-transform: capitalize;
+  cursor: pointer;
+}
+.watch-matches button + button {
+  border-block-start: 1px solid var(--theme-elevation-100);
+}
+.watch-matches button:is(:hover, :focus-visible) {
+  background: var(--theme-elevation-100);
+}
 .article-workflow {
   display: grid;
   gap: 0.8rem;
@@ -451,7 +501,8 @@
   flex-wrap: wrap;
 }
 .article-workflow a,
-.article-workflow button {
+.article-workflow button,
+.article-detail button {
   border-radius: 10px;
   padding: 0.55rem 0.9rem;
   font: inherit;
@@ -574,6 +625,8 @@
     display: none;
   }
   .article-workflow :is(a, button),
+  .article-detail button,
+  .watch-matches button,
   .website-compare button,
   .seo-review button {
     min-height: 44px;

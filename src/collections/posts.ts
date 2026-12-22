@@ -421,7 +421,7 @@ export const posts: CollectionConfig = {
         // Readers see only the day. A clock time would shift it for staff in other time zones.
         date: { pickerAppearance: "dayOnly", displayFormat: "MMM d, yyyy" },
         description:
-          "Optional past date for the byline. Applies on publication. Use Schedule publish for a future release.",
+          "Optional. Today or an earlier date for the byline. Applies on publication. Use Schedule publish for a future release.",
       },
     },
     {

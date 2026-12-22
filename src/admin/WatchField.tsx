@@ -38,7 +38,7 @@ export function WatchField({ path, readOnly }: TextFieldClientProps) {
     }
   }, [query])
   return (
-    <div className="field-type text">
+    <div className="field-type text watch-field">
       <label className="field-label">
         Find a watch
         <input
@@ -49,31 +49,27 @@ export function WatchField({ path, readOnly }: TextFieldClientProps) {
           onChange={(e) => setQuery(e.target.value)}
         />
       </label>
-      {matches.map((href) => (
-        <button
-          type="button"
-          key={href}
-          style={{
-            display: "block",
-            width: "100%",
-            padding: "0.5rem",
-            textAlign: "left",
-            cursor: "pointer",
-            color: "var(--theme-text)",
-            background: "var(--theme-elevation-50)",
-            border: "1px solid var(--theme-elevation-150)",
-          }}
-          onClick={() => {
-            setValue(href)
-            setQuery("")
-          }}
-        >
-          {href.slice(9).replaceAll("-", " ")}
-        </button>
-      ))}
+      {matches.length > 0 && (
+        <div className="watch-matches">
+          {matches.map((href) => (
+            <button
+              type="button"
+              key={href}
+              onClick={() => {
+                setValue(href)
+                setQuery("")
+              }}
+            >
+              {href.slice(9).replaceAll("-", " ")}
+            </button>
+          ))}
+        </div>
+      )}
       {failed && <p>Search unavailable. Paste a listing link below.</p>}
       <label className="field-label">
-        Ademato watch URL *
+        <span>
+          Ademato watch URL <span className="required">*</span>
+        </span>
         <input
           type="text"
           disabled={readOnly || disabled}
@@ -82,9 +78,10 @@ export function WatchField({ path, readOnly }: TextFieldClientProps) {
           placeholder="/watches/…"
         />
       </label>
-      <small>
-        Links come from the latest local sitemap snapshot. Confirm availability before publishing.
-      </small>
+      <p className="field-description">
+        Results come from the last imported list of watches. Confirm availability before
+        publishing.
+      </p>
       {showError && <p role="alert">{errorMessage}</p>}
     </div>
   )
