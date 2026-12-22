@@ -1,0 +1,498 @@
+/* Ademato's public palette, type and motion applied to the staff interface.
+   Values come from the storefront's globals.css. Payload's own rules sit in a
+   cascade layer, so these win without extra specificity. */
+:root {
+  --ademato-green: #0b2a1e;
+  --ademato-green-hover: #163d2d;
+  --ademato-green-line: #233f34;
+  --ademato-cream: #f7f4ef;
+  --ademato-gold: #c8a74e;
+  --ademato-ease: cubic-bezier(0.22, 1, 0.36, 1);
+  --font-body: "Inter Variable", system-ui, sans-serif;
+  --font-serif: "Cormorant Garamond Variable", Georgia, serif;
+  --style-radius-s: 8px;
+  --style-radius-m: 12px;
+  --style-radius-l: 16px;
+  --editorial-gold: #8a651d;
+  --editorial-ink: #0b2a1e;
+  --editorial-wash: #e4ece6;
+  --editorial-warning: #74500f;
+  --editorial-warm: #f6e9cc;
+  --editorial-stop: #9f2f2f;
+  --editorial-rose: #f7e3df;
+  --editorial-surface: #ffffff;
+}
+html[data-theme="light"] {
+  --theme-bg: #f7f4ef;
+  --theme-input-bg: #ffffff;
+  --theme-border-color: #e7e1d8;
+  --theme-text: #0e0f10;
+  --theme-elevation-0: #fbfaf7;
+  --theme-elevation-50: #f1ede5;
+  --theme-elevation-100: #e9e3d9;
+  --theme-elevation-150: #dfd8cb;
+  --theme-elevation-200: #d2cabc;
+  --theme-elevation-250: #c4bbab;
+  --theme-elevation-300: #b2a999;
+  --theme-elevation-350: #978e80;
+  --theme-elevation-400: #6f685c;
+  --theme-elevation-450: #6a645a;
+  --theme-elevation-500: #655f56;
+  --theme-elevation-550: #605b53;
+  --theme-elevation-600: #5c5852;
+  --theme-elevation-650: #565350;
+  --theme-elevation-700: #4b4a47;
+  --theme-elevation-750: #393b39;
+  --theme-elevation-800: #1c2320;
+}
+html[data-theme="dark"] {
+  --theme-bg: #05110c;
+  --theme-input-bg: #0b1e16;
+  --theme-border-color: #1b3329;
+  --theme-text: #f7f4ef;
+  --theme-elevation-0: #05110c;
+  --theme-elevation-50: #0b1e16;
+  --theme-elevation-100: #11291e;
+  --theme-elevation-150: #193428;
+  --theme-elevation-200: #234133;
+  --theme-elevation-250: #2e4e3f;
+  --theme-elevation-300: #3c5e4e;
+  --theme-elevation-350: #567466;
+  --theme-elevation-400: #93a69b;
+  --theme-elevation-450: #9bada2;
+  --theme-elevation-500: #a5b5ab;
+  --theme-elevation-550: #afbdb4;
+  --theme-elevation-600: #b9c5bc;
+  --theme-elevation-650: #c3cdc4;
+  --theme-elevation-700: #cfd6cd;
+  --theme-elevation-750: #dbdfd7;
+  --theme-elevation-800: #e9e9e2;
+  --editorial-gold: #d9bd6e;
+  --editorial-ink: #cfe3d6;
+  --editorial-wash: #173a2b;
+  --editorial-warning: #f1ce8d;
+  --editorial-warm: #3d2f15;
+  --editorial-stop: #ffb5ae;
+  --editorial-rose: #472322;
+  --editorial-surface: #0b1e16;
+}
+
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+.ademato-logo {
+  display: block;
+  width: 10rem;
+  aspect-ratio: 640 / 191;
+  background: url("./assets/logo-green.webp") center / contain no-repeat;
+}
+[data-theme="dark"] .ademato-logo,
+.nav-brand .ademato-logo {
+  background-image: url("./assets/logo-cream.webp");
+}
+.journal-label {
+  display: block;
+  font: 500 0.75rem/1.5 var(--font-body);
+  letter-spacing: 0.2em;
+  text-transform: uppercase;
+  color: var(--editorial-gold);
+}
+
+/* Type */
+.doc-header__title,
+.collection-list .list-header h1,
+.drawer__header__title,
+.doc-drawer__header-text,
+.list-drawer__header-text {
+  font-family: var(--font-serif);
+  font-weight: 400;
+  letter-spacing: -0.01em;
+  color: var(--theme-text);
+}
+.doc-header__title,
+.collection-list .list-header h1 {
+  font-size: clamp(2.1rem, 3.2vw, 3rem);
+  line-height: 1.12;
+}
+.field-label {
+  font-weight: 500;
+}
+.field-description {
+  color: var(--theme-elevation-600);
+}
+
+/* Buttons */
+.btn {
+  --btn-font-weight: 500;
+}
+.btn--style-primary,
+.btn--style-secondary {
+  border-radius: 12px;
+  transition:
+    background-color 0.3s,
+    border-color 0.3s,
+    color 0.3s,
+    transform 0.3s var(--ademato-ease);
+}
+.btn.btn--style-primary:not(:disabled, .btn--disabled, .btn--style-error) {
+  background: var(--ademato-green);
+  color: var(--ademato-cream);
+}
+.btn.btn--style-primary:not(:disabled, .btn--disabled, .btn--style-error):hover {
+  background: var(--ademato-green-hover);
+}
+[data-theme="dark"] .btn.btn--style-primary:not(:disabled, .btn--disabled, .btn--style-error) {
+  background: var(--ademato-cream);
+  color: var(--ademato-green);
+}
+.btn:not(:disabled, .btn--disabled):active {
+  transform: scale(0.98);
+}
+
+/* Navigation: the storefront's deep green footer turned into a sidebar. */
+.nav {
+  background: var(--ademato-green);
+  color: var(--ademato-cream);
+  border-color: transparent;
+}
+.nav__scroll {
+  padding-top: 1.75rem;
+}
+/* Keep the open menu's close button beside the logo rather than on top of it. */
+.template-default__nav-toggler-wrapper {
+  transition: transform var(--nav-trans-time) linear;
+}
+.template-default__nav-toggler-wrapper:has(.nav-toggler--is-open) {
+  transform: translateX(calc(var(--nav-width) - 100% - 0.4rem));
+}
+.template-default__nav-toggler-wrapper .nav-toggler--is-open .hamburger {
+  background: transparent;
+  color: var(--ademato-cream);
+  box-shadow: 0 0 0 1px rgb(247 244 239 / 28%);
+}
+.template-default__nav-toggler-wrapper .nav-toggler--is-open .hamburger:hover {
+  background: var(--ademato-green-hover);
+}
+.nav-brand {
+  width: 100%;
+  margin-bottom: 1.6rem;
+}
+.nav-brand > a:first-child {
+  display: block;
+  width: fit-content;
+  margin-bottom: 1.8rem;
+}
+.nav-brand .ademato-logo {
+  width: 8.6rem;
+}
+.nav .nav__link,
+.nav .nav-home {
+  display: block;
+  position: relative;
+  padding: 0.42rem 0;
+  color: rgb(247 244 239 / 78%);
+  font-size: 0.94rem;
+  font-weight: 400;
+  text-decoration: none;
+  transition:
+    color 0.25s,
+    transform 0.4s var(--ademato-ease);
+}
+.nav :is(a.nav__link, .nav-home):is(:hover, :focus-visible) {
+  color: #fff;
+  text-decoration: none;
+  transform: translateX(4px);
+}
+.nav .nav__link:is(.active, :has(.nav__link-indicator)) {
+  color: #fff;
+  font-weight: 500;
+}
+.nav__link-indicator {
+  top: 50%;
+  height: 1.3rem;
+  margin-top: -0.65rem;
+  background: var(--ademato-gold);
+  animation: line-in 0.5s var(--ademato-ease) both;
+}
+.nav-group {
+  margin-bottom: 1.3rem;
+}
+.nav .nav-group__toggle {
+  align-items: center;
+  margin-bottom: 0.4rem;
+  color: var(--ademato-gold);
+  font: 500 0.72rem/1.6 var(--font-body);
+  letter-spacing: 0.2em;
+  text-transform: uppercase;
+}
+.nav .nav-group__toggle:is(:hover, :focus-visible) {
+  color: #e6cd8a;
+}
+.nav .nav-group__toggle svg {
+  margin: 0;
+}
+.nav .nav-group__toggle svg .stroke,
+.nav .nav-group__toggle:is(:hover, :focus-visible) svg .stroke {
+  stroke: currentColor;
+}
+.nav__controls :is(a, button) {
+  color: rgb(247 244 239 / 78%);
+}
+.nav :focus-visible {
+  outline: 2px solid var(--ademato-gold);
+  outline-offset: 3px;
+}
+.nav svg :is(.stroke, line, path, polyline) {
+  stroke: currentColor;
+}
+
+/* The editor shows body text and headings the way the storefront sets them. */
+.ContentEditable__root {
+  font: 300 1.06rem/1.8 var(--font-body);
+}
+.ContentEditable__root :is(h1, h2) {
+  font: 300 2rem/1.2 var(--font-serif);
+  letter-spacing: -0.01em;
+}
+.ContentEditable__root :is(h3, h4, h5, h6) {
+  font: 500 0.84rem/1.6 var(--font-body);
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+}
+.ContentEditable__root blockquote {
+  font: italic 300 1.7rem/1.3 var(--font-serif);
+}
+
+/* Lists, fields and panels */
+.schedule-publish__drawer-header h2 {
+  font: 400 1.75rem/1.2 var(--font-serif);
+}
+.collection-list .list-header__title-actions .btn {
+  display: inline-flex;
+  align-items: center;
+  min-height: 2.4rem;
+  padding-inline: 1.1rem;
+  border-radius: 12px;
+  background: var(--ademato-green);
+  color: var(--ademato-cream);
+}
+.collection-list .list-header__title-actions .btn:hover {
+  background: var(--ademato-green-hover);
+}
+@media (min-width: 901px) {
+  .collection-list .table .cell-title {
+    min-width: 19rem;
+  }
+  .collection-list .table .cell-title a {
+    font-weight: 500;
+    text-decoration-color: var(--theme-elevation-250);
+    text-underline-offset: 0.25em;
+  }
+}
+.table thead {
+  color: var(--theme-elevation-600);
+}
+.table thead th {
+  font-size: 0.86rem;
+}
+.table tbody tr {
+  transition: background-color 0.25s;
+}
+.table tbody tr:nth-child(odd) {
+  background: transparent;
+}
+.table tbody td {
+  border-bottom: 1px solid var(--theme-border-color);
+}
+.table tbody tr:hover {
+  background: var(--theme-elevation-50);
+}
+.table .thumbnail {
+  border-radius: 8px;
+}
+.collapsible,
+.collapsible__toggle-wrap {
+  border-radius: 12px;
+}
+.document-fields__sidebar-wrap {
+  border-color: var(--theme-border-color);
+}
+.progress-bar {
+  height: 3px;
+  background: color-mix(in srgb, var(--ademato-gold) 18%, transparent);
+}
+.progress-bar__progress {
+  background: var(--ademato-gold);
+}
+:is(input, textarea, .rs__control, .ContentEditable__root) {
+  transition:
+    border-color 0.25s,
+    box-shadow 0.25s;
+}
+.field-type :is(input[type="text"], input[type="number"], input[type="email"], input[type="password"], textarea):focus {
+  border-color: var(--editorial-ink);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--ademato-gold) 28%, transparent);
+}
+
+/* Sign in */
+.template-minimal.login {
+  min-height: 100vh;
+  padding: 0;
+  display: grid;
+  grid-template-columns: minmax(0, 1.25fr) minmax(24rem, 1fr);
+}
+.login .template-minimal__wrap {
+  grid-column: 2;
+  width: min(100% - 3rem, 23rem);
+  max-width: none;
+  margin: auto;
+  padding-block: 3rem;
+}
+/* Animate the form, not its wrapper: a transformed wrapper would capture the fixed photograph. */
+.login :is(.login__brand, .login__form) {
+  animation: page-enter 0.7s var(--ademato-ease) backwards;
+}
+.login .login__brand {
+  margin-bottom: 2.6rem;
+}
+.login .form-submit .btn {
+  width: 100%;
+  min-height: 48px;
+  margin-top: 0.6rem;
+}
+.sign-in-scene {
+  position: fixed;
+  inset: 0 auto 0 0;
+  width: 55.55%;
+  overflow: hidden;
+  background: var(--ademato-green);
+}
+.sign-in-photo {
+  position: absolute;
+  inset: 0;
+  background: url("./assets/sign-in.avif") 52% 60% / cover;
+  animation: ken-burns 15s ease-in-out infinite;
+}
+.sign-in-scene::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(to top, rgb(5 17 12 / 82%), rgb(5 17 12 / 12%) 62%);
+}
+.sign-in-copy {
+  position: absolute;
+  z-index: 1;
+  inset: auto 3.5rem 3.5rem;
+  color: var(--ademato-cream);
+}
+.sign-in-copy .journal-label {
+  color: #e3c983;
+  animation: fade-in-up 0.8s 0.15s ease-out both;
+}
+.sign-in-copy p {
+  margin: 0.7rem 0 0;
+  font: 300 clamp(2.6rem, 4vw, 3.9rem) / 1.05 var(--font-serif);
+  letter-spacing: -0.01em;
+  animation: fade-in-up 0.8s 0.3s ease-out both;
+}
+@media (max-width: 900px) {
+  .template-minimal.login {
+    display: block;
+  }
+  .sign-in-scene {
+    position: relative;
+    width: auto;
+    height: 34vh;
+    min-height: 13rem;
+    inset: auto;
+    margin: -3rem calc(50% - 50vw) 2.5rem;
+  }
+  .sign-in-copy {
+    inset: auto 1.5rem 1.5rem;
+  }
+  .sign-in-copy p {
+    font-size: 2.3rem;
+  }
+  .login .template-minimal__wrap {
+    display: flex;
+    flex-direction: column;
+    padding-top: 3rem;
+  }
+  .login .sign-in-scene {
+    order: -1;
+  }
+}
+
+/* Motion. The same cues, durations and easing as the storefront. */
+@keyframes ken-burns {
+  50% {
+    transform: scale(1.04);
+  }
+}
+@keyframes fade-in-up {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+}
+@keyframes page-enter {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+}
+@keyframes line-in {
+  from {
+    transform: scaleY(0);
+  }
+}
+@keyframes draw-in {
+  from {
+    transform: scaleX(0);
+  }
+}
+.collection-list,
+.collection-edit,
+.global-edit,
+.website-gallery {
+  animation: page-enter 0.4s var(--ademato-ease) backwards;
+}
+[data-reveal] {
+  transition:
+    opacity 0.4s ease-out,
+    transform 0.4s ease-out;
+}
+[data-reveal="waiting"] {
+  opacity: 0;
+  transform: translateY(16px);
+}
+[data-reveal="shown"] {
+  transition-delay: calc(var(--step, 0) * 70ms);
+}
+.review-badge[data-state="submitted"]::before {
+  content: "";
+  width: 0.45rem;
+  height: 0.45rem;
+  border-radius: 50%;
+  background: currentColor;
+  animation: attention 2.4s ease-in-out infinite;
+}
+@keyframes attention {
+  50% {
+    opacity: 0.25;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation: none !important;
+    transition-duration: 0.01ms !important;
+    transition-delay: 0s !important;
+  }
+}

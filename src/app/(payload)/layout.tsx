@@ -1,5 +1,8 @@
 import config from "@payload-config"
 import "@payloadcms/next/css"
+import "@fontsource-variable/cormorant-garamond"
+import "@fontsource-variable/inter"
+import "../../admin/theme.css"
 import { handleServerFunctions, RootLayout } from "@payloadcms/next/layouts"
 import type { ServerFunctionClient } from "payload"
 import type { ReactNode } from "react"

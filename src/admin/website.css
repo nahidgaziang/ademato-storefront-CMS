@@ -16,8 +16,7 @@
 .website-gallery h1,
 .website-preview h2 {
   font:
-    normal clamp(2rem, 4vw, 3.4rem)/1.1 Georgia,
-    serif;
+    normal clamp(2rem, 4vw, 3.4rem)/1.1 var(--font-serif);
   margin: 0.4rem 0;
 }
 .website-preview h2 {
@@ -31,10 +30,11 @@
   color: var(--theme-elevation-700);
 }
 .website-label {
-  font-size: 0.78rem;
+  color: var(--editorial-gold);
+  font-size: 0.75rem;
   text-transform: uppercase;
-  letter-spacing: 0.16em;
-  font-weight: 600;
+  letter-spacing: 0.2em;
+  font-weight: 500;
 }
 .website-search {
   margin: 2rem 0 1.5rem;
@@ -45,7 +45,7 @@
   appearance: auto;
   background: var(--theme-input-bg, var(--theme-elevation-50));
   border: 1px solid var(--theme-elevation-200);
-  border-radius: 4px;
+  border-radius: 12px;
   font: inherit;
   color: var(--theme-text);
   padding: 0.8rem 1rem;
@@ -67,12 +67,19 @@
 }
 .website-cards strong {
   font:
-    normal 1.5rem/1.15 Georgia,
-    serif;
+    normal 1.5rem/1.15 var(--font-serif);
 }
-.website-cards a:hover strong {
-  text-decoration: underline;
-  text-underline-offset: 0.15em;
+.website-cards img {
+  transition: transform 0.9s var(--ademato-ease);
+}
+.website-cards a div {
+  transition: box-shadow 0.4s;
+}
+.website-cards a:hover div {
+  box-shadow: 0 14px 34px rgb(11 42 30 / 16%);
+}
+.website-cards a:hover img {
+  transform: scale(1.04);
 }
 .website-cards .website-pending {
   color: var(--theme-warning-800);
@@ -82,7 +89,7 @@
 .website-frames figure div {
   width: 100%;
   background: var(--theme-elevation-50);
-  border-radius: 5px;
+  border-radius: 16px;
   overflow: hidden;
   position: relative;
   display: grid;
@@ -113,8 +120,8 @@
   cursor: default;
 }
 .website-compare [aria-pressed="true"] {
-  background: #184c40;
-  color: white;
+  background: var(--ademato-green);
+  color: var(--ademato-cream);
 }
 .website-frames {
   display: flex;

@@ -44,6 +44,9 @@ import { WebsitePreview as WebsitePreview_e6e2f84831bb9f7c029b497ab3b223b4 } fro
 import { WebsiteGallery as WebsiteGallery_ed60a1247242d45e994e8875e7330116 } from '../../../admin/WebsiteGallery'
 import { Monogram as Monogram_6a57f0c22f981c7b75f3be7ec519f6de } from '../../../admin/Journal'
 import { Wordmark as Wordmark_6a57f0c22f981c7b75f3be7ec519f6de } from '../../../admin/Journal'
+import { SignInScene as SignInScene_6a57f0c22f981c7b75f3be7ec519f6de } from '../../../admin/Journal'
+import { NavBrand as NavBrand_6a57f0c22f981c7b75f3be7ec519f6de } from '../../../admin/Journal'
+import { Shell as Shell_340dedb3764cee7ce753f8e88535ba30 } from '../../../admin/Motion'
 import { Dashboard as Dashboard_6a57f0c22f981c7b75f3be7ec519f6de } from '../../../admin/Journal'
 import { CollectionCards as CollectionCards_f9c02e79a4aed9a3924487c0cd4cafb1 } from '@payloadcms/next/rsc'
 
@@ -95,6 +98,9 @@ export const importMap = {
   "/admin/WebsiteGallery#WebsiteGallery": WebsiteGallery_ed60a1247242d45e994e8875e7330116,
   "/admin/Journal#Monogram": Monogram_6a57f0c22f981c7b75f3be7ec519f6de,
   "/admin/Journal#Wordmark": Wordmark_6a57f0c22f981c7b75f3be7ec519f6de,
+  "/admin/Journal#SignInScene": SignInScene_6a57f0c22f981c7b75f3be7ec519f6de,
+  "/admin/Journal#NavBrand": NavBrand_6a57f0c22f981c7b75f3be7ec519f6de,
+  "/admin/Motion#Shell": Shell_340dedb3764cee7ce753f8e88535ba30,
   "/admin/Journal#Dashboard": Dashboard_6a57f0c22f981c7b75f3be7ec519f6de,
   "@payloadcms/next/rsc#CollectionCards": CollectionCards_f9c02e79a4aed9a3924487c0cd4cafb1
 }

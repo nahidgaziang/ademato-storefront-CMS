@@ -125,7 +125,17 @@ export function SeoReview() {
     <section className="seo-review">
       <header>
         <h3>SEO review</h3>
-        <strong>
+        <strong className="seo-score">
+          <svg viewBox="0 0 40 40" aria-hidden="true">
+            <circle cx="20" cy="20" r="16" pathLength="1" />
+            <circle
+              cx="20"
+              cy="20"
+              r="16"
+              pathLength="1"
+              style={{ strokeDashoffset: 1 - met / checks.length }}
+            />
+          </svg>
           {met} of {checks.length} checks met
         </strong>
       </header>

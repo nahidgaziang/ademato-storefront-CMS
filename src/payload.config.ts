@@ -103,6 +103,9 @@ export default buildConfig({
     timezones: { defaultTimezone: "America/New_York" },
     components: {
       graphics: { Logo: "/admin/Journal#Wordmark", Icon: "/admin/Journal#Monogram" },
+      providers: ["/admin/Motion#Shell"],
+      beforeNavLinks: ["/admin/Journal#NavBrand"],
+      beforeLogin: ["/admin/Journal#SignInScene"],
       views: { dashboard: { Component: "/admin/Journal#Dashboard" } },
     },
     importMap: { baseDir: import.meta.dirname },
