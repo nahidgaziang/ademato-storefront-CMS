@@ -10,21 +10,22 @@ export async function CreatedBy({
   const id = typeof value === "object" && value && "id" in value ? value.id : value
   let label = "Former staff member"
   if (operation === "create" || id === user?.id) {
-    label = user?.email ?? "Current user"
+    label = user?.name?.trim() || user?.email || "Current user"
   } else if (typeof id === "number" || typeof id === "string") {
-    label = "Staff member #" + id
-    if (req.user?.role === "administrator") {
-      const creator = await payload.findByID({
-        collection: "users",
-        id,
-        req,
-        overrideAccess: false,
-        disableErrors: true,
-        depth: 0,
-        select: { email: true },
-      })
-      label = creator?.email ?? label
-    }
+    // Editors cannot open staff accounts. Read the name here and never send them the email address.
+    const creator = await payload.findByID({
+      collection: "users",
+      id,
+      req,
+      overrideAccess: true,
+      disableErrors: true,
+      depth: 0,
+      select: { name: true, email: true },
+    })
+    const administrator = req.user?.role === "administrator"
+    if (creator)
+      label =
+        creator.name?.trim() || (administrator ? creator.email : "Staff member #" + creator.id)
   }
   return (
     <div className="article-detail">

@@ -1,8 +1,9 @@
 import { createHash } from "node:crypto"
-import type { Media, Placement, Post } from "../payload-types"
+import type { Category, Media, Placement, Post, Subcategory } from "../payload-types"
 import { resolveCopy } from "../seo/defaults"
-import { action, isEditorialLink } from "../editorialLinks"
+import { action, linkAddress } from "../editorialLinks"
 import { slots } from "../placementCatalog"
+import { socialSize } from "./social"
 
 function populated<T>(value: number | T | null | undefined) {
   return value && typeof value === "object" ? value : null
@@ -10,7 +11,25 @@ function populated<T>(value: number | T | null | undefined) {
 
 // An image address belongs to a published record. Resolve it from that record
 // again at download time so unpublishing also removes access to its images.
-export type Assets = Map<string, { filename: string; mimeType: string }>
+type Asset = { filename: string; mimeType: string; social?: Media }
+export type Assets = Map<string, Asset>
+const digest = (value: string) => createHash("sha256").update(value).digest("hex").slice(0, 32)
+
+// Social networks expect a 1200 × 630 JPEG. It is cropped at download time.
+function socialCard(owner: string, input: Post["coverImage"], assets?: Assets) {
+  const image = populated<Media>(input)
+  if (!image?.filename || !image.width || !image.height) return null
+  const key = digest("social:" + image.filename + ":" + image.updatedAt)
+  assets?.set(key, { filename: image.filename, mimeType: "image/jpeg", social: image })
+  return {
+    ...socialSize,
+    src: "/editorial-media/" + owner + "/" + key,
+    alt: image.alt,
+    focalX: 50,
+    focalY: 50,
+  }
+}
+
 function photographs(owner: string, assets?: Assets) {
   return (input: Post["coverImage"]) => {
     const image = populated<Media>(input)
@@ -18,10 +37,7 @@ function photographs(owner: string, assets?: Assets) {
     const file = image.sizes?.inline?.filename ? image.sizes.inline : image
     const { filename, mimeType, width, height } = file
     if (!filename || !mimeType || !/^image\/(jpeg|png|webp|avif)$/.test(mimeType)) return null
-    const key = createHash("sha256")
-      .update(filename + ":" + image.updatedAt)
-      .digest("hex")
-      .slice(0, 32)
+    const key = digest(filename + ":" + image.updatedAt)
     assets?.set(key, { filename, mimeType })
     return {
       src: "/editorial-media/" + owner + "/" + key,
@@ -50,6 +66,13 @@ export function placement(doc: Placement, assets?: Assets) {
     image: selection(doc.image),
     mobileImage: selection(doc.mobileImage),
     modifiedAt: doc.updatedAt,
+  }
+}
+
+export function topicSearch(doc: Category | Subcategory) {
+  return {
+    seoTitle: doc.seoTitle?.trim() || null,
+    metaDescription: doc.metaDescription?.trim() || null,
   }
 }
 
@@ -83,7 +106,8 @@ export function card(doc: Story, assets?: Assets) {
     publishedAt: doc.publishedAt,
     modifiedAt: doc.publicModifiedAt || doc.updatedAt,
     readingMinutes:
-      doc.readingMinutes || Math.max(1, Math.ceil(countWords(doc.content?.root) / 220)),
+      (doc.readingMinutes && doc.readingMinutes > 0 ? Math.round(doc.readingMinutes) : 0) ||
+      Math.max(1, Math.ceil(countWords(doc.content?.root) / 220)),
     cover: photographs("journal/" + doc.slug, assets)(doc.coverImage),
   }
 }
@@ -95,6 +119,8 @@ type Block = {
   format?: number
   tag?: string
   href?: string
+  newTab?: boolean
+  start?: number
   label?: string
   watch?: boolean
   colSpan?: number
@@ -124,13 +150,26 @@ function blocks(nodes: unknown, photo: ReturnType<typeof photographs>): Block[] 
     } else {
       const children = blocks(node.children, photo)
       if (type === "link" || type === "autolink") {
-        const href = node.fields?.url
-        if (isEditorialLink(href)) result.push({ type: "link", href, children })
+        const href = linkAddress(node.fields)
+        if (href)
+          result.push({
+            type: "link",
+            href,
+            children,
+            ...(node.fields?.newTab ? { newTab: true } : {}),
+          })
         else result.push(...children)
       } else if (type === "heading") {
         result.push({ type, tag: /^h[2-6]$/.test(node.tag) ? node.tag : "h2", children })
       } else if (type === "list") {
-        result.push({ type, tag: node.listType === "number" ? "ol" : "ul", children })
+        const ordered = node.listType === "number"
+        const start = ordered && Number.isInteger(node.start) && node.start > 1 && node.start < 1e4
+        result.push({
+          type,
+          tag: ordered ? "ol" : "ul",
+          children,
+          ...(start ? { start: node.start } : {}),
+        })
       } else if (type === "tablecell") {
         const span = (n: unknown) =>
           typeof n === "number" && Number.isInteger(n) && n > 0 && n <= 100 ? n : 1
@@ -151,7 +190,7 @@ function blocks(nodes: unknown, photo: ReturnType<typeof photographs>): Block[] 
 
 export function article(doc: Story, assets?: Assets) {
   const photo = photographs("journal/" + doc.slug, assets)
-  const socialImage = photo(doc.socialImage || doc.coverImage)
+  const socialImage = socialCard("journal/" + doc.slug, doc.socialImage || doc.coverImage, assets)
   return {
     ...card(doc, assets),
     content: blocks(doc.content.root.children, photo),

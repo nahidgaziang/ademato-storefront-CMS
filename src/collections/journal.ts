@@ -3,6 +3,7 @@ import {
   ValidationError,
   type Access,
   type CollectionConfig,
+  type Field,
   type PayloadRequest,
   type TextField,
 } from "payload"
@@ -34,6 +35,28 @@ export function importKey(): TextField {
     access: { create: ({ req }) => importing(req), update: () => false },
   }
 }
+
+export const minExcerptLength = 20
+
+// Category and subcategory pages are public, so they need their own search copy.
+const searchFields: Field[] = [
+  {
+    name: "seoTitle",
+    label: "Search title",
+    type: "text",
+    maxLength: 100,
+    admin: { description: "Aim for up to 60 characters. Leave blank to use the name." },
+  },
+  {
+    name: "metaDescription",
+    label: "Meta description",
+    type: "textarea",
+    maxLength: 300,
+    admin: {
+      description: "Aim for 70 to 160 characters. Leave blank to use the tagline or a standard line.",
+    },
+  },
+]
 
 export function slugField(): TextField {
   return {
@@ -172,7 +195,9 @@ export const categories: CollectionConfig = {
   labels: { singular: "Category", plural: "Categories" },
   access,
   admin: { ...admin, defaultColumns: ["name", "slug", "tagline"] },
-  fields: [{ ...name }, slugField(), { name: "tagline", type: "text", maxLength: 200 }],
+  fields: [{ ...name }, slugField(), { name: "tagline", type: "text", maxLength: 200 },
+    ...searchFields,
+  ],
   hooks: {
     beforeChange: [
       async ({ req, data, originalDoc }) => {
@@ -214,6 +239,7 @@ export const subcategories: CollectionConfig = {
     },
     { ...name },
     slugField(),
+    ...searchFields,
   ],
   hooks: {
     beforeChange: [

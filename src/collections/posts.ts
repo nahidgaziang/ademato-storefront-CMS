@@ -1,5 +1,19 @@
-import { APIError, type Access, type CollectionConfig } from "payload"
-import { checkPath, editorial, importing, importKey, relationshipID, slugField } from "./journal"
+import {
+  APIError,
+  ValidationError,
+  type Access,
+  type CollectionConfig,
+  type PayloadRequest,
+} from "payload"
+import {
+  checkPath,
+  editorial,
+  importing,
+  importKey,
+  minExcerptLength,
+  relationshipID,
+  slugField,
+} from "./journal"
 import { articleImages } from "./articleImages"
 import { articleActions, checkWorkflow, pendingJobs } from "./workflow"
 import { guardReview, reviews } from "./reviews"
@@ -7,7 +21,7 @@ import { reviewFilter, reviewQueue, startReview } from "./reviewStore"
 import { slugCheck } from "./slugCheck"
 import { checkCanonical, seoFields } from "./seo"
 import { slugFromTitle } from "../seo/defaults"
-import { validateActions } from "./blocks"
+import { validateActions, validateLinks } from "./blocks"
 import { liveArticles, requirePublished } from "./curation"
 
 const staffOrOwnDraft: Access = ({ req: { user } }) => {
@@ -19,6 +33,27 @@ const staffOrOwnDraft: Access = ({ req: { user } }) => {
     publishedAt: { exists: false },
     archivedAt: { exists: false },
   }
+}
+
+const validMinutes = (value: unknown) =>
+  value === undefined ||
+  value === null ||
+  (typeof value === "number" && Number.isInteger(value) && value >= 1 && value <= 180) ||
+  "Enter whole minutes from 1 to 180, or leave blank for an estimate."
+
+// The saved draft may differ from the live article, so read the public rows separately.
+async function liveIDs(req: PayloadRequest, ids: number[]) {
+  const { docs } = await req.payload.find({
+    collection: "posts",
+    req,
+    overrideAccess: true,
+    draft: false,
+    depth: 0,
+    pagination: false,
+    select: { _status: true },
+    where: { and: [liveArticles, { id: { in: ids } }] },
+  })
+  return new Set(docs.map(({ id }) => id))
 }
 
 export const posts: CollectionConfig = {
@@ -39,15 +74,7 @@ export const posts: CollectionConfig = {
         UnpublishButton: "/admin/PublishingControls#Unpublish",
       },
     },
-    defaultColumns: [
-      "title",
-      "workflow",
-      "_status",
-      "author",
-      "category",
-      "archivedAt",
-      "updatedAt",
-    ],
+    defaultColumns: ["title", "_status", "workflow", "author", "category", "updatedAt"],
   },
   access: {
     create: ({ req }) => Boolean(req.user),
@@ -73,12 +100,30 @@ export const posts: CollectionConfig = {
           "list"
         )
         const states = new Map(rows.map(({ id, state }) => [id, state]))
-        for (const doc of result.docs) doc.workflow = states.get(Number(doc.id))
+        const live = await liveIDs(
+          req,
+          result.docs.map((doc) => Number(doc.id))
+        )
+        for (const doc of result.docs) {
+          doc.workflow = states.get(Number(doc.id))
+          doc.live = live.has(Number(doc.id))
+        }
         return result
       },
     ],
     beforeValidate: [
-      ({ data, originalDoc }) => {
+      ({ data, originalDoc, req }) => {
+        // Payload skips field validation for drafts, and previews would show the bad value.
+        const minutes = validMinutes(data?.readingMinutes)
+        if (minutes !== true) {
+          const error = new ValidationError({
+            req,
+            collection: "posts",
+            errors: [{ path: "readingMinutes", message: minutes }],
+          })
+          error.message = minutes
+          throw error
+        }
         if (data?._status === "published" && !data.slug && !originalDoc?.slug) {
           const title = data.title || originalDoc?.title
           if (typeof title === "string") data.slug = slugFromTitle(title)
@@ -119,6 +164,7 @@ export const posts: CollectionConfig = {
         }
         const merged = { ...originalDoc, ...data }
         if (data._status === "published") validateActions(merged.content?.root)
+        await validateLinks(req, merged.content, data._status === "published")
         if (merged.related?.length && (data._status === "published" || data.related)) {
           if (!Array.isArray(merged.related) || merged.related.length > 2)
             throw new APIError("Choose up to two related articles.", 400)
@@ -206,13 +252,6 @@ export const posts: CollectionConfig = {
   fields: [
     importKey(),
     {
-      name: "readingMinutes",
-      type: "number",
-      label: "Reading time (minutes)",
-      min: 1,
-      admin: { position: "sidebar", description: "Leave blank to estimate from article length." },
-    },
-    {
       name: "workflow",
       type: "ui",
       label: "Review",
@@ -239,11 +278,21 @@ export const posts: CollectionConfig = {
       type: "select",
       // Payload merges the built-in draft and published choices into this field.
       options: [],
+      admin: { components: { Cell: "/admin/EditorialControls#StatusCell" } },
       access: { create: editorial, update: editorial },
     },
     { name: "title", type: "text", required: true, maxLength: 160 },
     { ...slugField(), admin: { components: { Description: "/admin/SlugCheck#SlugHint" } } },
-    { name: "excerpt", type: "textarea", required: true, maxLength: 400 },
+    {
+      name: "excerpt",
+      type: "textarea",
+      required: true,
+      minLength: minExcerptLength,
+      maxLength: 400,
+      admin: {
+        description: "One or two sentences for Journal cards and search results, 20 to 400 characters.",
+      },
+    },
     {
       name: "coverImage",
       label: "Cover image",
@@ -267,6 +316,7 @@ export const posts: CollectionConfig = {
       filterOptions: ({ id }) =>
         id ? { and: [liveArticles, { id: { not_equals: id } }] } : liveArticles,
       admin: {
+        allowCreate: false,
         description:
           "Choose up to two published stories in display order. Leave empty for the latest two other stories.",
       },
@@ -319,6 +369,15 @@ export const posts: CollectionConfig = {
         return category ? { category: { equals: category } } : false
       },
       admin: { position: "sidebar", components: { Field: "/admin/ArticleFields#Subcategory" } },
+    },
+    {
+      name: "readingMinutes",
+      type: "number",
+      label: "Reading time (minutes)",
+      min: 1,
+      max: 180,
+      validate: validMinutes,
+      admin: { position: "sidebar", description: "Leave blank to estimate from article length." },
     },
     {
       name: "createdBy",

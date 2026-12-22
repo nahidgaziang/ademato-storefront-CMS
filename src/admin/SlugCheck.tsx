@@ -1,7 +1,8 @@
 "use client"
 
-import { useDocumentInfo, useFormFields } from "@payloadcms/ui"
-import { useEffect, useState } from "react"
+import { useDocumentInfo, useField, useFormFields } from "@payloadcms/ui"
+import { useEffect, useRef, useState } from "react"
+import { slugFromTitle } from "../seo/defaults"
 
 type Availability = "empty" | "invalid" | "checking" | "available" | "taken" | "unknown"
 
@@ -55,7 +56,24 @@ export function useSlugCheck(): Availability {
   return result?.key === key ? result.status : "checking"
 }
 
+// Follow the title until someone edits the address or the article goes live.
+function useSlugFromTitle() {
+  const { initialData } = useDocumentInfo()
+  const title = useFormFields(([fields]) => fields.title?.value as string | undefined)
+  const { value: slug, setValue } = useField<string>({ path: "slug" })
+  const previous = useRef(title)
+  const published = Boolean(initialData?.publishedAt)
+  useEffect(() => {
+    const before = previous.current
+    if (before === title) return
+    previous.current = title
+    if (published || (slug && slug !== slugFromTitle(before || ""))) return
+    setValue(slugFromTitle(title || ""))
+  }, [published, setValue, slug, title])
+}
+
 export function SlugHint() {
+  useSlugFromTitle()
   const status = useSlugCheck()
   return (
     <p className="slug-hint" data-check={status} role="status">

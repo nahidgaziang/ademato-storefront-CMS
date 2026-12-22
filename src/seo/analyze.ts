@@ -1,5 +1,5 @@
 import { site } from "./defaults"
-import { action } from "../editorialLinks"
+import { action, linkedArticle } from "../editorialLinks"
 
 const stop = new Set(
   "the and for with from that this into when what which how why where your their these those there are not more than watch watches will have they has you its about can our was".split(
@@ -35,6 +35,8 @@ export function analyze(content: unknown, title: string) {
       }
       if ((node.type === "link" || node.type === "autolink") && "fields" in node) {
         const data = node.fields
+        const article = linkedArticle(data)
+        if (article) links.push("/journal/" + (article.slug || article.id))
         if (data && typeof data === "object" && "url" in data && typeof data.url === "string") {
           if (/^\/(?![\\/])/.test(data.url) || data.url.startsWith(site + "/")) links.push(data.url)
         }

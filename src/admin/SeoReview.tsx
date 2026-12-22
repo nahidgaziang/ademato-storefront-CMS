@@ -3,7 +3,7 @@
 import { useField, useFormFields } from "@payloadcms/ui"
 import { useEffect, useMemo, useState } from "react"
 import { analyze } from "../seo/analyze"
-import { descriptionFromCaption } from "./AltSuggestion"
+import { descriptionFromCaption } from "../seo/altText"
 import { resolveCopy, site, slugFromTitle, validCanonical } from "../seo/defaults"
 import type { Media } from "../payload-types"
 import { useSlugCheck } from "./SlugCheck"
@@ -37,7 +37,7 @@ function usePhotos(ids: string) {
       const docs: Media[] = []
       for (let i = 0; i < list.length; i += 50) {
         const url =
-          "/api/media?depth=0&limit=50&select[alt]=true&select[caption]=true&select[updatedAt]=true&where[id][in]=" +
+          "/api/media?depth=0&limit=50&select[alt]=true&select[caption]=true&select[credit]=true&select[updatedAt]=true&where[id][in]=" +
           list.slice(i, i + 50).join(",")
         const response = await fetch(url, { signal: controller.signal })
         if (!response.ok) throw Error()
@@ -88,7 +88,7 @@ export function SeoReview() {
   const photo = photos?.find((p) => p.id === Number(override || cover))
   const socialAlt = useText("socialAlt")
   const alt = socialAlt || photo?.alt
-  const suggestedAlt = descriptionFromCaption(photo?.caption)
+  const suggestedAlt = descriptionFromCaption(photo?.caption, photo?.credit)
   const missing = ids.filter((id) => !photos?.find((p) => p.id === id)?.alt?.trim()).length
   const suggestion = slugFromTitle(title)
   const focusCount = metrics.uses(focus || "")
@@ -109,9 +109,13 @@ export function SeoReview() {
       "Heading levels follow the article title",
     ],
     [!!photo && !!alt, "Social photograph and alternative text"],
-    [ids.length > 0 && !missing, "All photographs have library descriptions"],
+    // Without photographs there is nothing to describe, so leave this check out.
+    ...(ids.length
+      ? [[!missing, "All photographs have library descriptions"] as [boolean, string]]
+      : []),
     [metrics.links.length > 0, "At least one internal link"],
   ]
+  const met = checks.filter(([ok]) => ok).length
   const subject = [title, ...keywords].join(" ")
   const related = resources.filter(([pattern]) => pattern.test(subject)).map(([, url]) => url)
   const links = [...new Set([...related, "/journal", "/shop", "/authenticity"])]
@@ -122,7 +126,7 @@ export function SeoReview() {
       <header>
         <h3>SEO review</h3>
         <strong>
-          {checks.filter(([ok]) => ok).length} of {checks.length} checks met
+          {met} of {checks.length} checks met
         </strong>
       </header>
       <p>

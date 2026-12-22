@@ -55,9 +55,19 @@ function render(node: Block, lead = false): ReactNode {
     case "horizontalrule":
       return <hr />
     case "listitem":
-      return <li className="pl-1.5">{children}</li>
+      // A nested list sits in its own item, which must not show a second marker.
+      return (
+        <li className={node.children?.[0]?.type === "list" ? "list-none" : "pl-1.5"}>{children}</li>
+      )
     case "link":
-      return <a href={destination(node.href!)}>{children}</a>
+      return (
+        <a
+          href={destination(node.href!)}
+          {...(node.newTab ? { target: "_blank", rel: "noopener noreferrer" } : {})}
+        >
+          {children}
+        </a>
+      )
     case "action":
       return (
         <p className="mt-8">
@@ -93,6 +103,7 @@ function render(node: Block, lead = false): ReactNode {
       return createElement(
         node.tag === "ol" ? "ol" : "ul",
         {
+          start: node.start,
           className:
             "text-foreground mt-6 space-y-2.5 pl-5 font-sans text-[17px] leading-[1.8] font-light lg:text-[19px] " +
             (node.tag === "ol" ? "list-decimal" : "list-disc"),

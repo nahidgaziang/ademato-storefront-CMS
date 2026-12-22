@@ -1,0 +1,263 @@
+import assert from "node:assert/strict"
+import { randomUUID } from "node:crypto"
+import test from "node:test"
+import sharp from "sharp"
+
+const base = process.env.CMS_TEST_ORIGIN
+const email = process.env.CMS_TEST_ADMIN_EMAIL
+const password = process.env.CMS_TEST_ADMIN_PASSWORD
+const key = process.env.STOREFRONT_READ_TOKEN
+if (!base || !email || !password || !/^http:\/\/(localhost|127\.0\.0\.1):\d+$/.test(base))
+  throw new Error("Set CMS_TEST_ORIGIN to a loopback test server and provide test credentials.")
+
+async function call(path, { token, method = "GET", data, form } = {}) {
+  const response = await fetch(base + "/api/" + path, {
+    method,
+    headers: {
+      ...(form ? {} : { "content-type": "application/json" }),
+      ...(token ? { authorization: "JWT " + token } : {}),
+    },
+    body: form ?? (data && JSON.stringify(data)),
+  })
+  const json = await response.json()
+  return { status: response.status, json, doc: json.doc, message: json.errors?.[0]?.message ?? "" }
+}
+async function ok(path, options) {
+  const result = await call(path, options)
+  assert.ok(result.status < 300, path + " returned " + result.status + " " + result.message)
+  return result
+}
+async function refused(pattern, path, options) {
+  const result = await call(path, options)
+  assert.equal(result.status, 400, path + " returned " + result.status)
+  assert.match(result.message, pattern)
+}
+const signIn = async (address, secret) =>
+  (await ok("users/login", { method: "POST", data: { email: address, password: secret } })).json.token
+const delivery = (path) =>
+  fetch(base + "/api/storefront/" + path, {
+    headers: { authorization: "Bearer " + key },
+    redirect: "manual",
+  })
+const text = (value) => ({
+  type: "text",
+  version: 1,
+  text: value,
+  detail: 0,
+  format: 0,
+  mode: "normal",
+  style: "",
+})
+const element = (type, children, extra) => ({
+  type,
+  version: 3,
+  indent: 0,
+  direction: "ltr",
+  format: "",
+  children,
+  ...extra,
+})
+const body = (...children) => ({ root: element("root", children) })
+const linkTo = (relationTo, value, extra) =>
+  element("link", [text("dial guide")], {
+    fields: { linkType: "internal", doc: { relationTo, value }, ...extra },
+  })
+
+// Remove records in reverse order, because articles must go before their images and author.
+function cleaner(t) {
+  const steps = []
+  t.after(async () => {
+    for (const step of steps.reverse()) {
+      const { status, message } = await step()
+      assert.ok(status < 300, "Cleanup returned " + status + " " + message)
+    }
+  })
+  return (path, token) => steps.push(() => call(path, { token, method: "DELETE" }))
+}
+
+async function articles(token, clean) {
+  const find = async (name, slug) =>
+    (await ok(name + "?where[slug][equals]=" + slug, { token })).json.docs[0].id
+  const template = {
+    title: "Reference guide",
+    excerpt: "Collectors’ notes on blue dials",
+    content: body(element("paragraph", [text("Guide text")])),
+    author: await find("authors", "ademato-editorial"),
+    category: await find("categories", "the-market"),
+    subcategory: await find("subcategories", "market-updates"),
+  }
+  const data = (extra) => ({ ...template, slug: "rules-" + randomUUID(), ...extra })
+  async function create(status, extra) {
+    const { doc } = await ok("posts" + (status === "draft" ? "?draft=true" : ""), {
+      token,
+      method: "POST",
+      data: data({ _status: status, ...extra }),
+    })
+    clean("posts/" + doc.id, token)
+    return doc
+  }
+  return { create, data }
+}
+
+test("Article links reach readers and cannot point to private records", async (t) => {
+  if (!key) return t.skip("Set the test read token.")
+  const token = await signIn(email, password)
+  const { create, data } = await articles(token, cleaner(t))
+  const target = await create("published")
+  const draft = await create("draft")
+  const paragraph = (node) => body(element("paragraph", [text("See the "), node]))
+  const post = (node) => ({
+    token,
+    method: "POST",
+    data: data({ _status: "published", content: paragraph(node) }),
+  })
+  await refused(/not published/, "posts", post(linkTo("posts", draft.id)))
+  const { json } = await ok("users/me", { token })
+  await refused(/Journal articles/, "posts", post(linkTo("users", json.user.id)))
+
+  const source = await create("published", {
+    content: paragraph(linkTo("posts", target.id, { newTab: true })),
+  })
+  const link = async () => {
+    const story = await (await delivery("journal/" + source.slug)).json()
+    return story.content[0].children
+  }
+  assert.deepEqual((await link())[1], {
+    type: "link",
+    href: "/journal/" + target.slug,
+    newTab: true,
+    children: [{ type: "text", text: "dial guide", format: 0 }],
+  })
+  const revision = async () => (await (await delivery("revisions")).json())["cms-post-" + source.slug]
+  const before = await revision()
+  assert.ok(before)
+  const preview = await fetch(base + "/preview/" + source.id, {
+    headers: { authorization: "JWT " + token },
+  })
+  assert.ok((await preview.text()).includes("/journal/" + target.slug))
+
+  // Withdrawing the target leaves plain text and refreshes the page that linked to it.
+  await ok("posts/" + target.id, { token, method: "PATCH", data: { _status: "draft" } })
+  assert.equal((await link()).some((node) => node.type === "link"), false)
+  assert.notEqual(await revision(), before)
+})
+
+test("Drafts and publication reject impossible article details", async (t) => {
+  const token = await signIn(email, password)
+  const { create, data } = await articles(token, cleaner(t))
+  const draft = await create("draft", { readingMinutes: 6 })
+  for (const readingMinutes of [-5, 0, 2.5, 999])
+    await refused(/whole minutes/, "posts/" + draft.id + "?draft=true", {
+      token,
+      method: "PATCH",
+      data: { readingMinutes, _status: "draft" },
+    })
+  await refused(/Excerpt/, "posts", {
+    token,
+    method: "POST",
+    data: data({ _status: "published", excerpt: "x" }),
+  })
+  // The form shows each message beside its own field.
+  const { json } = await call("posts", {
+    token,
+    method: "POST",
+    data: data({ _status: "published", excerpt: "x", author: null }),
+  })
+  assert.deepEqual(
+    json.errors[0].data.errors.map(({ path }) => path),
+    ["excerpt", "author"]
+  )
+})
+
+test("Lists keep their starting number in delivery", async (t) => {
+  if (!key) return t.skip("Set the test read token.")
+  const { create } = await articles(await signIn(email, password), cleaner(t))
+  const list = element("list", [element("listitem", [text("Third")], { value: 3 })], {
+    listType: "number",
+    start: 3,
+    tag: "ol",
+  })
+  const doc = await create("published", { content: body(list) })
+  const story = await (await delivery("journal/" + doc.slug)).json()
+  assert.equal(story.content[0].start, 3)
+})
+
+test("Passwords need twelve characters and staff names appear in the history", async (t) => {
+  const token = await signIn(email, password)
+  const account = { email: randomUUID() + "@example.test", role: "editor", name: "Test Editor" }
+  for (const weak of ["abc", "elevenchars"])
+    await refused(/at least 12 characters/, "users", {
+      token,
+      method: "POST",
+      data: { ...account, password: weak },
+    })
+  const secret = randomUUID()
+  const { doc } = await ok("users", { token, method: "POST", data: { ...account, password: secret } })
+  const clean = cleaner(t)
+  clean("users/" + doc.id, token)
+  await refused(/at least 12 characters/, "users/" + doc.id, {
+    token,
+    method: "PATCH",
+    data: { password: "short" },
+  })
+  const editor = await signIn(account.email, secret)
+  const { create } = await articles(editor, clean)
+  await create("draft")
+  const { json } = await ok("activity?limit=5&where[actor][contains]=" + doc.id, { token })
+  assert.ok(json.docs.some((entry) => entry.actor === "Test Editor (editor #" + doc.id + ")"))
+})
+
+test("Uploads keep the original file, explain refusals and share a 1200 by 630 image", async (t) => {
+  if (!key) return t.skip("Set the test read token.")
+  const token = await signIn(email, password)
+  const clean = cleaner(t)
+  const { create } = await articles(token, clean)
+  function upload(bytes, name, type) {
+    const form = new FormData()
+    form.append("file", new Blob([bytes], { type }), name)
+    form.append("_payload", JSON.stringify({ alt: "Blue dial" }))
+    return { token, method: "POST", form }
+  }
+  const picture = (width, height) =>
+    sharp({ create: { width, height, channels: 3, background: "#254" } })
+  const jpeg = await picture(1600, 1200)
+    .withIccProfile("p3")
+    .jpeg({ quality: 97, chromaSubsampling: "4:4:4" })
+    .toBuffer()
+  await refused(/is a JPEG.*\.jpg/, "media", upload(jpeg, "dial.png", "image/png"))
+  await refused(/damaged/, "media", upload(Buffer.from("no image"), "dial.png", "image/png"))
+  await refused(/12001 × 2/, "media", upload(await picture(12001, 2).png().toBuffer(), "a.png", "image/png"))
+
+  const { doc } = await ok("media", upload(jpeg, "dial.jpg", "image/jpeg"))
+  clean("media/" + doc.id, token)
+  const stored = await fetch(new URL(doc.url, base), { headers: { authorization: "JWT " + token } })
+  assert.deepEqual(Buffer.from(await stored.arrayBuffer()), jpeg)
+
+  // Cameras can store a portrait photograph sideways with an orientation flag.
+  const sideways = await picture(800, 500).withMetadata({ orientation: 6 }).jpeg().toBuffer()
+  const turned = (await ok("media", upload(sideways, "portrait.jpg", "image/jpeg"))).doc
+  clean("media/" + turned.id, token)
+  assert.deepEqual([turned.width, turned.height], [500, 800])
+
+  const article = await create("published", { coverImage: doc.id })
+  const { seo } = await (await delivery("journal/" + article.slug)).json()
+  assert.deepEqual([seo.socialImage.width, seo.socialImage.height], [1200, 630])
+  const shared = await delivery(seo.socialImage.src.replace("/editorial-media/", ""))
+  assert.equal(shared.headers.get("content-type"), "image/jpeg")
+  const info = await sharp(Buffer.from(await shared.arrayBuffer())).metadata()
+  assert.deepEqual([info.format, info.width, info.height], ["jpeg", 1200, 630])
+})
+
+test("Topics deliver their own search copy", async (t) => {
+  if (!key) return t.skip("Set the test read token.")
+  const token = await signIn(email, password)
+  const { docs } = (await ok("categories?where[slug][equals]=the-market", { token })).json
+  const { id, seoTitle, metaDescription } = docs[0]
+  const path = "categories/" + id
+  t.after(() => call(path, { token, method: "PATCH", data: { seoTitle, metaDescription } }))
+  const copy = { seoTitle: "Rolex market reports", metaDescription: "Quarterly notes on prices." }
+  await ok(path, { token, method: "PATCH", data: copy })
+  const { items } = await (await delivery("categories")).json()
+  const topic = items.find((item) => item.slug === "the-market")
+  assert.deepEqual([topic.seoTitle, topic.metaDescription], Object.values(copy))
+})

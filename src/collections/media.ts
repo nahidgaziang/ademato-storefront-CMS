@@ -9,6 +9,9 @@ import { editorial, importing, importKey, relationshipID } from "./journal"
 export const maxUploadBytes = 12 * 1024 * 1024
 const limitInputPixels = 40_000_000
 const formats = ["image/jpeg", "image/png", "image/webp"]
+const extensions: Record<string, string> = { jpeg: "jpg", png: "png", webp: "webp" }
+const labels: Record<string, string> = { jpeg: "JPEG", png: "PNG", webp: "WebP" }
+const unreadable = "This image is damaged or incomplete. Export it again and retry."
 
 async function validateImage(req: PayloadRequest) {
   const file = req.file
@@ -18,33 +21,54 @@ async function validateImage(req: PayloadRequest) {
   if (file.size > maxUploadBytes || file.data.length > maxUploadBytes) {
     throw new APIError("Choose an image up to 12 MB.", 413)
   }
-  try {
-    const image = sharp(file.data, { limitInputPixels, failOn: "warning" })
-    const { format, compression, pages, width, height } = await image.metadata()
-    const original =
-      importing(req) && file.mimetype === "image/avif" && format === "heif" && compression === "av1"
-    if (
-      (!original && (!formats.includes(file.mimetype) || file.mimetype !== "image/" + format)) ||
-      (pages ?? 1) !== 1 ||
-      width > 12000 ||
-      height > 12000
-    )
-      throw new Error()
-    // Decode pixels as well as checking the headers, before creating any files.
-    await image.resize({ width: 32, height: 32, fit: "inside" }).raw().toBuffer()
-    const name =
-      path
-        .parse(file.name)
-        .name.replace(/[^a-zA-Z0-9_-]+/g, "-")
-        .slice(0, 70) || "image"
-    const extension = original ? "avif" : format === "jpeg" ? "jpg" : format
-    file.name = name + "-" + randomUUID().slice(0, 12) + "." + extension
-  } catch {
+  const image = sharp(file.data, { limitInputPixels, failOn: "warning" })
+  const info = await image.metadata().catch(() => null)
+  if (!info) throw new APIError(unreadable, 400)
+  const { format, compression, pages, width, height, orientation } = info
+  const original =
+    importing(req) && file.mimetype === "image/avif" && format === "heif" && compression === "av1"
+  if (!original && !formats.includes("image/" + format))
+    throw new APIError("Choose a JPEG, PNG or WebP image. Other file types are not supported.", 400)
+  if (!original && file.mimetype !== "image/" + format) {
+    const actual = labels[format] ?? format
     throw new APIError(
-      "Choose a valid, still JPEG, PNG or WebP up to 40 megapixels and 12,000 pixels per side.",
+      `This file is a ${actual} but its name or type says otherwise. Rename it to end in .${extensions[format] ?? format} and upload it again.`,
       400
     )
   }
+  if ((pages ?? 1) !== 1)
+    throw new APIError("Animated images are not supported. Choose a still photograph.", 400)
+  if (width > 12000 || height > 12000 || width * height > limitInputPixels)
+    throw new APIError(
+      `This image is ${width} × ${height} pixels. Choose one up to 40 megapixels and 12,000 pixels per side.`,
+      400
+    )
+  try {
+    // Decode pixels as well as checking the headers, before creating any files.
+    await image.clone().resize({ width: 32, height: 32, fit: "inside" }).raw().toBuffer()
+    // Keep the photographer's file untouched. A sideways camera file is the exception:
+    // its pixels must be turned for the crop tools, so save it at near-original quality.
+    if (!original && orientation && orientation > 1) {
+      const upright = image.clone().autoOrient().keepIccProfile()
+      file.data = await (
+        format === "jpeg"
+          ? upright.jpeg({ quality: 95, chromaSubsampling: "4:4:4" })
+          : format === "webp"
+            ? upright.webp({ quality: 95 })
+            : upright.png()
+      ).toBuffer()
+      file.size = file.data.length
+    }
+  } catch {
+    throw new APIError(unreadable, 400)
+  }
+  const name =
+    path
+      .parse(file.name)
+      .name.replace(/[^a-zA-Z0-9_-]+/g, "-")
+      .slice(0, 70) || "image"
+  const extension = original ? "avif" : (extensions[format] ?? format)
+  file.name = name + "-" + randomUUID().slice(0, 12) + "." + extension
 }
 
 type Size = NonNullable<UploadConfig["imageSizes"]>[number]
@@ -93,7 +117,8 @@ export const media: CollectionConfig = {
     focalPoint: true,
     bulkUpload: true,
     adminThumbnail: "preview",
-    constructorOptions: { limitInputPixels },
+    // Setting constructorOptions, resizeOptions or formatOptions here makes Payload
+    // recompress every original. validateImage applies the pixel limit instead.
     imageSizes: [
       { ...webp("preview", 320, 240), withoutEnlargement: true },
       webp("thumbnail", 1200, 900),
@@ -166,6 +191,12 @@ export const media: CollectionConfig = {
       admin: { components: { Field: "/admin/AltSuggestion#AltSuggestion" } },
     },
     { name: "credit", label: "Photo credit", type: "text", maxLength: 150 },
+    {
+      name: "filesize",
+      type: "number",
+      label: "File size",
+      admin: { hidden: true, readOnly: true, components: { Cell: "/admin/EditorialControls#FileSizeCell" } },
+    },
     {
       name: "usage",
       type: "ui",

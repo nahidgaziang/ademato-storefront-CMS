@@ -177,6 +177,10 @@ export interface TopicPath {
 export interface User {
   id: number;
   /**
+   * Shown to colleagues in review notes and the activity history.
+   */
+  name?: string | null;
+  /**
    * Contributors submit drafts. Editors review and publish. Administrators can also reject submissions, reopen them and manage accounts.
    */
   role: 'administrator' | 'editor' | 'contributor';
@@ -207,13 +211,12 @@ export interface User {
 export interface Post {
   id: number;
   sourcePath?: string | null;
-  /**
-   * Leave blank to estimate from article length.
-   */
-  readingMinutes?: number | null;
   archivedAt?: string | null;
   title: string;
   slug: string;
+  /**
+   * One or two sentences for Journal cards and search results, 20 to 400 characters.
+   */
   excerpt: string;
   /**
    * Without a cover, the Journal card shows text only. Choose a landscape photograph with room for 4:3 and 16:9 crops.
@@ -287,6 +290,10 @@ export interface Post {
   author: number | Author;
   category: number | Category;
   subcategory: number | Subcategory;
+  /**
+   * Leave blank to estimate from article length.
+   */
+  readingMinutes?: number | null;
   createdBy?: (number | null) | User;
   /**
    * Optional past date for the byline. Applies on publication. Use Schedule publish for a future release.
@@ -411,6 +418,14 @@ export interface Category {
    */
   slug: string;
   tagline?: string | null;
+  /**
+   * Aim for up to 60 characters. Leave blank to use the name.
+   */
+  seoTitle?: string | null;
+  /**
+   * Aim for 70 to 160 characters. Leave blank to use the tagline or a standard line.
+   */
+  metaDescription?: string | null;
   updatedAt: string;
   createdAt: string;
 }
@@ -426,6 +441,14 @@ export interface Subcategory {
    * Use lowercase words separated by hyphens.
    */
   slug: string;
+  /**
+   * Aim for up to 60 characters. Leave blank to use the name.
+   */
+  seoTitle?: string | null;
+  /**
+   * Aim for 70 to 160 characters. Leave blank to use the tagline or a standard line.
+   */
+  metaDescription?: string | null;
   updatedAt: string;
   createdAt: string;
 }
@@ -688,6 +711,7 @@ export interface TopicPathsSelect<T extends boolean = true> {
  * via the `definition` "users_select".
  */
 export interface UsersSelect<T extends boolean = true> {
+  name?: T;
   role?: T;
   updatedAt?: T;
   createdAt?: T;
@@ -713,7 +737,6 @@ export interface UsersSelect<T extends boolean = true> {
  */
 export interface PostsSelect<T extends boolean = true> {
   sourcePath?: T;
-  readingMinutes?: T;
   archivedAt?: T;
   title?: T;
   slug?: T;
@@ -737,6 +760,7 @@ export interface PostsSelect<T extends boolean = true> {
   author?: T;
   category?: T;
   subcategory?: T;
+  readingMinutes?: T;
   createdBy?: T;
   publicationDate?: T;
   publishedAt?: T;
@@ -881,6 +905,8 @@ export interface CategoriesSelect<T extends boolean = true> {
   name?: T;
   slug?: T;
   tagline?: T;
+  seoTitle?: T;
+  metaDescription?: T;
   updatedAt?: T;
   createdAt?: T;
 }
@@ -892,6 +918,8 @@ export interface SubcategoriesSelect<T extends boolean = true> {
   category?: T;
   name?: T;
   slug?: T;
+  seoTitle?: T;
+  metaDescription?: T;
   updatedAt?: T;
   createdAt?: T;
 }

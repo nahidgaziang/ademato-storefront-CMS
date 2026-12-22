@@ -127,3 +127,37 @@ export function ReviewCell({ rowData }: { rowData: { workflow?: ReviewState } })
     <span aria-label="No current review">—</span>
   )
 }
+
+type StatusRow = {
+  _status?: string
+  live?: boolean
+  archivedAt?: string | null
+  publishedAt?: string | null
+}
+
+// Payload calls a withdrawn article "Draft (has published version)" although readers get a 404.
+export function StatusCell({ rowData }: { rowData: StatusRow }) {
+  const { _status, live, archivedAt, publishedAt } = rowData
+  const [state, label] = archivedAt
+    ? ["archived", "Archived"]
+    : live
+      ? ["approved", _status === "draft" ? "Published · unpublished changes" : "Published"]
+      : publishedAt
+        ? ["changes", "Draft · withdrawn"]
+        : ["draft", "Draft"]
+  return (
+    <span className="review-badge" data-state={state}>
+      {label}
+    </span>
+  )
+}
+
+export function FileSizeCell({ cellData }: { cellData?: number | null }) {
+  if (!cellData) return <span>—</span>
+  const megabytes = cellData / 1024 / 1024
+  return (
+    <span>
+      {megabytes >= 1 ? megabytes.toFixed(1) + " MB" : Math.ceil(cellData / 1024) + " KB"}
+    </span>
+  )
+}

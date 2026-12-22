@@ -20,7 +20,7 @@
     "refresh:watch-links": "node scripts/refresh-watch-links.mjs",
     "migrate": "payload migrate",
     "generate": "payload generate:types && payload generate:importmap",
-    "test": "node --test tests/*.test.mjs"
+    "test": "node --test --test-concurrency=1 tests/*.test.mjs"
   },
   "dependencies": {
     "@fontsource-variable/cormorant-garamond": "5.3.1",

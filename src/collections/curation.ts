@@ -58,6 +58,7 @@ export const featured: GlobalConfig = {
       type: "relationship",
       relationTo: "posts",
       filterOptions: liveArticles,
+      admin: { allowCreate: false },
       maxDepth: 1,
     },
     {
@@ -66,6 +67,7 @@ export const featured: GlobalConfig = {
       type: "relationship",
       relationTo: "posts",
       filterOptions: liveArticles,
+      admin: { allowCreate: false },
       maxDepth: 1,
     },
   ],

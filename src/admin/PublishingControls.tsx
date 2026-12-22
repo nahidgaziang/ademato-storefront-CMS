@@ -28,7 +28,10 @@ export function SaveDraft() {
 }
 
 export function Publish() {
-  return useCanPublish() ? <PublishButton /> : null
+  const { hasPublishedDoc } = useDocumentInfo()
+  return useCanPublish() ? (
+    <PublishButton label={hasPublishedDoc ? "Publish changes" : "Publish"} />
+  ) : null
 }
 
 export function Unpublish() {

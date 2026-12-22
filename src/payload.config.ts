@@ -3,18 +3,20 @@ import {
   lexicalEditor,
   FixedToolbarFeature,
   HeadingFeature,
+  IndentFeature,
+  LinkFeature,
   UploadFeature,
   BlocksFeature,
   EXPERIMENTAL_TableFeature,
 } from "@payloadcms/richtext-lexical"
-import { buildConfig, type CollectionConfig } from "payload"
+import { buildConfig, type AfterErrorHook, type CollectionConfig } from "payload"
 import sharp from "sharp"
 import { media, maxUploadBytes } from "./collections/media"
 import { users } from "./collections/users"
 import { posts } from "./collections/posts"
 import { placements } from "./collections/placements"
 import { journalPaths } from "./collections/seo"
-import { featured } from "./collections/curation"
+import { featured, liveArticles } from "./collections/curation"
 import { activity, audited } from "./collections/activity"
 import { topicPaths } from "./collections/topicPaths"
 import { editorialBlocks } from "./collections/blocks"
@@ -63,6 +65,30 @@ function editorialAdmin(collection: CollectionConfig): CollectionConfig {
   }
 }
 
+// Production routes share one Payload instance but bundle its error classes separately.
+// Its own class check then misses, and forms lose the message beside each field.
+const fieldErrors: AfterErrorHook = ({ error }) => {
+  const data: unknown = "data" in error ? error.data : null
+  if (error.name !== "ValidationError" || !data || typeof data !== "object") return
+  if (!("errors" in data) || !Array.isArray(data.errors)) return
+  const errors = data.errors.map(({ path, message }) => ({ path, message }))
+  return {
+    response: { errors: [{ name: error.name, message: error.message, data: { errors } }] },
+  }
+}
+
+// The storefront sets paragraphs flush left and has no checklist style. Offer only
+// what readers will see, and leave indentation to nested lists.
+const replaced = new Set([
+  "heading",
+  "upload",
+  "relationship",
+  "link",
+  "align",
+  "indent",
+  "checklist",
+])
+
 export default buildConfig({
   secret,
   serverURL: origin.origin,
@@ -73,6 +99,8 @@ export default buildConfig({
     avatar: "default",
     user: "users",
     meta: { titleSuffix: " | Ademato Editorial", defaultOGImageType: "off" },
+    // Scheduling is entered in head office time, whatever the staff computer uses.
+    timezones: { defaultTimezone: "America/New_York" },
     components: {
       graphics: { Logo: "/admin/Journal#Wordmark", Icon: "/admin/Journal#Monogram" },
       views: { dashboard: { Component: "/admin/Journal#Dashboard" } },
@@ -80,6 +108,7 @@ export default buildConfig({
     importMap: { baseDir: import.meta.dirname },
   },
   graphQL: { disable: true },
+  hooks: { afterError: [fieldErrors] },
   jobs: {
     // The admin scheduling drawer uses server functions. Keep the generic job API private.
     access: { queue: () => false, run: () => false, cancel: () => false },
@@ -104,9 +133,19 @@ export default buildConfig({
   editor: lexicalEditor({
     features: ({ defaultFeatures }) => [
       ...defaultFeatures.filter(
-        (feature) =>
-          feature.key !== "heading" && feature.key !== "upload" && feature.key !== "relationship"
+        (feature) => !replaced.has(feature.key)
       ),
+      IndentFeature({ disabledNodes: ["paragraph", "heading", "quote"], disableTabNode: true }),
+      // Without this list the picker offers every collection, including staff accounts.
+      LinkFeature({
+        enabledCollections: ["posts"],
+        fields: ({ defaultFields }) =>
+          defaultFields.map((field) =>
+            "name" in field && field.name === "doc" && field.type === "relationship"
+              ? { ...field, label: "Choose a published article", filterOptions: liveArticles }
+              : field
+          ),
+      }),
       HeadingFeature({ enabledHeadingSizes: ["h2", "h3", "h4", "h5", "h6"] }),
       UploadFeature({ enabledCollections: ["media"] }),
       EXPERIMENTAL_TableFeature(),

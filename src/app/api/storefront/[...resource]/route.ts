@@ -8,7 +8,15 @@ import { resolveCopy, journal } from "../../../../seo/defaults"
 import { published } from "../../../../seo/published"
 import { destination } from "../../../../collections/topicPaths"
 import { revisions } from "../../../../cache/publication"
-import { article, card, placement, topics, type Assets } from "../../../../storefront/serialize"
+import {
+  article,
+  card,
+  placement,
+  topics,
+  topicSearch,
+  type Assets,
+} from "../../../../storefront/serialize"
+import { socialImage } from "../../../../storefront/social"
 
 export const dynamic = "force-dynamic"
 const headers = { "Cache-Control": "private, no-store", "X-Robots-Tag": "noindex" }
@@ -115,6 +123,8 @@ async function listing(payload: Payload, query: URLSearchParams) {
   })
 }
 
+type Search = ReturnType<typeof topicSearch>
+
 async function directory(payload: Payload, sitemap: boolean) {
   const categories = new Map<
     string,
@@ -122,8 +132,8 @@ async function directory(payload: Payload, sitemap: boolean) {
       slug: string
       name: string
       tagline?: string | null
-      subcategories: { slug: string; name: string }[]
-    }
+      subcategories: ({ slug: string; name: string } & Partial<Search>)[]
+    } & Partial<Search>
   >()
   const entries = new Map<string, string>()
   function remember(url: string, date: string) {
@@ -166,10 +176,19 @@ async function directory(payload: Payload, sitemap: boolean) {
         }
       } else if (category) {
         if (!categories.has(category.slug))
-          categories.set(category.slug, { ...category, subcategories: [] })
+          categories.set(category.slug, {
+            ...category,
+            ...(doc.category && typeof doc.category === "object" ? topicSearch(doc.category) : {}),
+            subcategories: [],
+          })
         const children = categories.get(category.slug)!.subcategories
         if (subcategory && !children.some((item) => item.slug === subcategory.slug))
-          children.push(subcategory)
+          children.push({
+            ...subcategory,
+            ...(doc.subcategory && typeof doc.subcategory === "object"
+              ? topicSearch(doc.subcategory)
+              : {}),
+          })
       }
     }
     if (!result.hasNextPage) break
@@ -281,7 +300,10 @@ async function serve(request: Request, resource: string[]) {
   }
   const file = assets.get(key)
   if (!file || path.basename(file.filename) !== file.filename) return missing()
-  const bytes = await readFile(path.resolve("uploads", file.filename))
+  const bytes = file.social
+    ? await socialImage(file.social)
+    : await readFile(path.resolve("uploads", file.filename))
+  if (!bytes) return missing()
   return new Response(new Uint8Array(bytes), {
     headers: { ...headers, "Content-Type": file.mimeType },
   })

@@ -81,7 +81,7 @@ export function ArticleActions() {
       </div>
       {editor && review.canPublish && !modified && !archived && (
         <p className="article-hint">
-          To schedule the latest saved version, use the arrow beside Publish changes.
+          To schedule the latest saved version, use the arrow beside the publish button.
         </p>
       )}
       {error && <p role="alert">{error}</p>}

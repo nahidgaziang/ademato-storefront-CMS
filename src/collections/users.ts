@@ -1,4 +1,6 @@
-import { APIError, type Access, type CollectionConfig } from "payload"
+import { APIError, ValidationError, type Access, type CollectionConfig } from "payload"
+
+export const minPasswordLength = 12
 
 const administrator: Access = ({ req }) => req.user?.role === "administrator"
 
@@ -7,7 +9,7 @@ export const users = (secure: boolean): CollectionConfig => ({
   admin: {
     useAsTitle: "email",
     group: "Administration",
-    defaultColumns: ["email", "role", "updatedAt"],
+    defaultColumns: ["email", "name", "role", "updatedAt"],
     hidden: ({ user }) => user?.role !== "administrator",
   },
   auth: {
@@ -27,9 +29,23 @@ export const users = (secure: boolean): CollectionConfig => ({
   },
   hooks: {
     beforeOperation: [
-      ({ operation }) => {
+      ({ operation, args, req }) => {
         if (operation === "forgotPassword") {
           throw new APIError("Contact an administrator for a password reset.", 403)
+        }
+        // Payload accepts three characters by default.
+        if (operation !== "create" && operation !== "update" && operation !== "resetPassword") return
+        const password: unknown = args.data && "password" in args.data ? args.data.password : null
+        if (password === undefined || password === null || password === "") return
+        if (typeof password !== "string" || password.length < minPasswordLength) {
+          const message = `Use a password of at least ${minPasswordLength} characters.`
+          const error = new ValidationError({
+            req,
+            collection: "users",
+            errors: [{ path: "password", message }],
+          })
+          error.message = message
+          throw error
         }
       },
     ],
@@ -60,6 +76,14 @@ export const users = (secure: boolean): CollectionConfig => ({
     ],
   },
   fields: [
+    {
+      name: "name",
+      label: "Full name",
+      type: "text",
+      maxLength: 100,
+      saveToJWT: true,
+      admin: { description: "Shown to colleagues in review notes and the activity history." },
+    },
     {
       name: "role",
       type: "select",

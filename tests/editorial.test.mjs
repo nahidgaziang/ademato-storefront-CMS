@@ -347,7 +347,7 @@ test("Editors curate live stories, tables, action buttons and watch links", asyn
     (await api(name + "?where[slug][equals]=" + slug, { token })).docs[0].id
   const template = {
     title: "Reference guide",
-    excerpt: "Collectors’ notes",
+    excerpt: "Collectors’ notes on blue dials",
     content,
     author: await bySlug("authors", "ademato-editorial"),
     category: await bySlug("categories", "the-market"),
@@ -759,7 +759,7 @@ test("Editorial roles, draft ownership and published revisions", async (t) => {
   const data = {
     title: "Field notes",
     slug: "test-" + randomUUID(),
-    excerpt: "Journal excerpt",
+    excerpt: "Journal excerpt for the editorial review",
     content,
     author: byline.id,
     category: category.id,
@@ -920,7 +920,7 @@ test("Editorial roles, draft ownership and published revisions", async (t) => {
   const edit = {
     method: "PATCH",
     token: author.token,
-    data: { excerpt: "Revised", _status: "draft" },
+    data: { excerpt: "Revised after the first review", _status: "draft" },
   }
   await api(path + "?draft=true", { ...edit, expected: [409] })
   const decisions = await Promise.all(
@@ -973,7 +973,7 @@ test("Editorial roles, draft ownership and published revisions", async (t) => {
     token: editor.token,
     data: { _status: "published", publishedAt: "2001-01-01T00:00:00.000Z" },
   })
-  assert.equal(live.excerpt, "Revised")
+  assert.equal(live.excerpt, "Revised after the first review")
   if (process.env.STOREFRONT_READ_TOKEN) {
     const delivery = await fetch(base + "/api/storefront/journal/" + data.slug, {
       headers: { Authorization: "Bearer " + process.env.STOREFRONT_READ_TOKEN },
@@ -1240,7 +1240,7 @@ test("Media access, image processing, placement and revision protection", async 
     token: editor,
     data: {
       _status: "draft",
-      excerpt: "Photo essay",
+      excerpt: "Photo essay from the workshop",
       author: await lookup("authors", "ademato-editorial"),
       category: await lookup("categories", "the-market"),
       subcategory: await lookup("subcategories", "market-updates"),

@@ -28,6 +28,13 @@ export const activity: CollectionConfig = {
   ],
 }
 
+// Names can change or repeat, so keep the account number that identifies the person.
+export function actorName(user: { id: number | string; role: string; name?: string | null }) {
+  const account = user.role + " #" + user.id
+  const name = user.name?.trim()
+  return name ? name + " (" + account + ")" : account
+}
+
 export async function logAction(
   req: PayloadRequest,
   resource: string,
@@ -42,7 +49,7 @@ export async function logAction(
     depth: 0,
     data: {
       actor: req.user
-        ? req.user.role + " #" + req.user.id
+        ? actorName(req.user)
         : req.context.bootstrapAdmin
           ? "Initial setup"
           : "System",

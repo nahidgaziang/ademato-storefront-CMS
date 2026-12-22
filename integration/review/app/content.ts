@@ -82,6 +82,8 @@ export type Block = {
   type: string
   tag?: string
   href?: string
+  newTab?: boolean
+  start?: number
   label?: string
   watch?: boolean
   colSpan?: number
