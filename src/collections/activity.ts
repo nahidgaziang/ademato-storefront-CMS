@@ -42,9 +42,14 @@ export async function logAction(
   action: string,
   doc: Record<string, unknown>
 ) {
-  // Accounts without a name would show no label. Never record the email address.
-  const account = resource === "users" && doc.role ? doc.role + " #" + doc.id : null
-  const label = doc.title || doc.name || doc.slot || doc.filename || doc.slug || account
+  // These would otherwise show no label. Never record the email address of an account.
+  const other =
+    resource === "featured"
+      ? "Featured articles"
+      : resource === "users" && doc.role
+        ? doc.role + " #" + doc.id
+        : null
+  const label = doc.title || doc.name || doc.slot || doc.filename || doc.slug || other
   await req.payload.create({
     collection: "activity",
     req,
