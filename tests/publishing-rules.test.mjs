@@ -335,8 +335,28 @@ test("Uploads keep the original file, explain refusals and share a 1200 by 630 i
 
   const { doc } = await ok("media", upload(jpeg, "dial.jpg", "image/jpeg"))
   clean("media/" + doc.id, token)
-  const stored = await fetch(new URL(doc.url, base), { headers: { authorization: "JWT " + token } })
-  assert.deepEqual(Buffer.from(await stored.arrayBuffer()), jpeg)
+  const stored = async ({ id }) => {
+    const { json } = await ok("media/" + id, { token })
+    const file = await fetch(new URL(json.url, base), { headers: { authorization: "JWT " + token } })
+    const bytes = Buffer.from(await file.arrayBuffer())
+    assert.equal(json.filesize, bytes.length)
+    return bytes
+  }
+  assert.deepEqual(await stored(doc), jpeg)
+
+  // Payload saves a WebP again on upload, on a copy and when its focal point moves.
+  const webp = await sharp(jpeg).webp({ lossless: true }).toBuffer()
+  const second = (await ok("media", upload(webp, "dial.webp", "image/webp"))).doc
+  clean("media/" + second.id, token)
+  assert.deepEqual(await stored(second), webp)
+  const focal = "?uploadEdits[focalPoint][x]=20&uploadEdits[focalPoint][y]=40"
+  const change = { token, method: "PATCH", data: {} }
+  assert.equal((await ok("media/" + second.id + focal, change)).doc.focalX, 20)
+  assert.deepEqual(await stored(second), webp)
+  await refused(/one image at a time/, "media" + focal + "&where[id][equals]=" + second.id, change)
+  const copy = (await ok("media/" + second.id + "/duplicate", { token, method: "POST", data: {} })).doc
+  clean("media/" + copy.id, token)
+  assert.deepEqual(await stored(copy), webp)
 
   // Cameras can store a portrait photograph sideways with an orientation flag.
   const sideways = await picture(800, 500).withMetadata({ orientation: 6 }).jpeg().toBuffer()

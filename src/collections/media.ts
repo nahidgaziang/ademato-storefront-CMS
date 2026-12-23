@@ -1,4 +1,5 @@
 import { randomUUID } from "node:crypto"
+import { readFile, writeFile } from "node:fs/promises"
 import path from "node:path"
 import { APIError, type CollectionConfig, type PayloadRequest, type UploadConfig } from "payload"
 import sharp from "sharp"
@@ -7,6 +8,7 @@ import { placementUsage } from "./placements"
 import { editorial, importing, importKey, relationshipID } from "./journal"
 
 export const maxUploadBytes = 12 * 1024 * 1024
+const folder = path.resolve("uploads")
 const limitInputPixels = 40_000_000
 const formats = ["image/jpeg", "image/png", "image/webp"]
 const extensions: Record<string, string> = { jpeg: "jpg", png: "png", webp: "webp" }
@@ -72,6 +74,25 @@ async function validateImage(req: PayloadRequest) {
   file.name = name + "-" + randomUUID().slice(0, 12) + "." + extension
 }
 
+// Payload saves every WebP again in case it is animated, even when only the focal point moves.
+// Animated files are refused above, so the hooks below put the photographer's file back.
+async function webpSource(req: PayloadRequest, source: unknown) {
+  if (req.file) return req.file.mimetype === "image/webp" ? req.file.data : undefined
+  const id = relationshipID(source)
+  if (!id) return
+  const stored = await req.payload.findByID({
+    collection: "media",
+    id,
+    req,
+    depth: 0,
+    overrideAccess: true,
+    disableErrors: true,
+    select: { filename: true, mimeType: true },
+  })
+  if (stored?.mimeType !== "image/webp" || !stored.filename) return
+  return readFile(path.join(folder, stored.filename))
+}
+
 type Size = NonNullable<UploadConfig["imageSizes"]>[number]
 const variantName: NonNullable<Size["generateImageName"]> = ({
   originalName,
@@ -109,7 +130,7 @@ export const media: CollectionConfig = {
     delete: editorial,
   },
   upload: {
-    staticDir: path.resolve("uploads"),
+    staticDir: folder,
     // Payload validates generated sizes against this list too. validateImage limits originals.
     mimeTypes: [...formats, "image/avif"],
     displayPreview: true,
@@ -157,7 +178,19 @@ export const media: CollectionConfig = {
             )
           }
         }
-        if (operation === "create" || operation === "update") await validateImage(req)
+        if (operation !== "create" && operation !== "update") return
+        await validateImage(req)
+        const moved = edits && typeof edits === "object" && "focalPoint" in edits
+        const copied = "duplicateFromID" in args ? args.duplicateFromID : null
+        if (operation === "update" && moved && !("id" in args))
+          throw new APIError("Move the focal point of one image at a time.", 400)
+        // A crop makes a new file from the original, so there is nothing to put back.
+        const source =
+          !resize && (req.file || moved || copied)
+            ? await webpSource(req, copied ?? ("id" in args ? args.id : null))
+            : undefined
+        // Payload replaces the context during that lookup, so set this afterwards.
+        req.context.webpSource = source
         if (operation !== "update" || !("data" in args) || !args.data) return
         const { focalX, focalY } = args.data
         const { x, y }: { x?: unknown; y?: unknown } =
@@ -167,6 +200,20 @@ export const media: CollectionConfig = {
           throw new APIError("Choose a focal point inside the photograph.", 400)
         // These describe the stored file. Payload measures a new one after this step.
         for (const key of ["width", "height", "filesize", "mimeType"]) delete args.data[key]
+      },
+    ],
+    beforeChange: [
+      ({ req, data }) => {
+        const source = req.context.webpSource
+        return Buffer.isBuffer(source) ? { ...data, filesize: source.length } : data
+      },
+    ],
+    afterChange: [
+      async ({ req, doc }) => {
+        const source = req.context.webpSource
+        req.context.webpSource = undefined
+        if (Buffer.isBuffer(source)) await writeFile(path.join(folder, doc.filename), source)
+        return doc
       },
     ],
     beforeDelete: [

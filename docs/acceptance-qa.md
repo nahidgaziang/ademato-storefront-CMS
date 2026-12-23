@@ -92,6 +92,7 @@ Changes made:
 - The watch list renews itself when staff search. It previously changed only when someone ran a command, so new watches were missing from the picker. The picker now also says when it is searching and when nothing matches.
 - A photograph's page names the articles that use it and links to them. It previously gave a count. Contributors see the names of their own drafts only.
 - The CMS no longer sends Payload's anonymous usage data.
+- WebP originals are stored unchanged. Payload compressed them again on upload, on a copy and each time the focal point moved. The earlier correction covered JPEG and PNG only. The migrated AVIF originals were compared with the storefront files and all 32 matched.
 
 All 37 automated cases passed with none skipped. The staff walkthroughs, the timed publication test and both storefront verifiers were repeated. The accessibility check still reports the five findings in Payload's own controls. The hosted checks below remain open.
 
