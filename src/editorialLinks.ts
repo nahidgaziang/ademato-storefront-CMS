@@ -7,8 +7,44 @@ export function isEditorialLink(value: unknown): value is string {
   return (
     typeof value === "string" &&
     !unsafeCharacters.test(value) &&
-    /^(https?:\/\/|mailto:|tel:|#|\/(?!\/))/i.test(value)
+    /^(https?:\/\/[^/?#\s]|mailto:.|tel:.|#|\/(?!\/))/i.test(value)
   )
+}
+
+export const linkMessage =
+  "Enter a full address such as https://example.org, a page such as /shop, or an email or phone link."
+
+// Delivery drops other addresses, so staff must hear about them before publishing.
+export function isWritableLink(value: unknown) {
+  return isEditorialLink(value) && !/\s/.test(value)
+}
+
+type LinkedArticle = { id?: number; slug?: string; live: boolean }
+
+// Links chosen with the article picker store a document reference instead of a URL.
+export function linkedArticle(fields: unknown): LinkedArticle | null {
+  if (!fields || typeof fields !== "object") return null
+  if (!("linkType" in fields) || fields.linkType !== "internal" || !("doc" in fields)) return null
+  const { doc } = fields
+  if (!doc || typeof doc !== "object" || !("relationTo" in doc) || doc.relationTo !== "posts")
+    return null
+  const value = "value" in doc ? doc.value : null
+  if (!value || typeof value !== "object") return { id: Number(value) || undefined, live: false }
+  const { id, slug, _status, archivedAt } = value as Record<string, unknown>
+  return {
+    id: Number(id) || undefined,
+    slug: typeof slug === "string" && slug ? slug : undefined,
+    live: _status === "published" && !archivedAt,
+  }
+}
+
+export function linkAddress(fields: unknown) {
+  if (fields && typeof fields === "object" && "linkType" in fields && fields.linkType === "internal") {
+    const article = linkedArticle(fields)
+    return article?.live && article.slug ? "/journal/" + article.slug : null
+  }
+  const url = fields && typeof fields === "object" && "url" in fields ? fields.url : null
+  return isEditorialLink(url) ? url : null
 }
 
 export function destination(value: unknown, watch = false) {

@@ -1,7 +1,7 @@
 .seo-review {
   padding: 1.3rem;
   border: 1px solid var(--theme-elevation-150);
-  border-radius: 8px;
+  border-radius: 16px;
   overflow-wrap: anywhere;
 }
 .seo-review header,
@@ -16,8 +16,7 @@
 }
 .seo-review h3 {
   font:
-    normal 1.8rem Georgia,
-    serif;
+    normal 1.8rem var(--font-serif);
   margin: 0;
 }
 .seo-review h4 {
@@ -53,7 +52,7 @@
   background: white;
   color: #41464d;
   border: 1px solid var(--theme-elevation-150);
-  border-radius: 6px;
+  border-radius: 12px;
   display: flex;
   flex-direction: column;
   overflow: hidden;
@@ -93,7 +92,7 @@
   color: var(--theme-text);
   border: 1px solid var(--theme-elevation-200);
   cursor: pointer;
-  border-radius: 4px;
+  border-radius: 999px;
   padding: 0.45rem 0.7rem;
   font: inherit;
   overflow-wrap: anywhere;
@@ -110,4 +109,26 @@
   .seo-result strong {
     font-size: 18px;
   }
+}
+.seo-score {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.6rem;
+  font-weight: 500;
+}
+.seo-score svg {
+  width: 2.4rem;
+  transform: rotate(-90deg);
+  fill: none;
+  stroke-width: 4;
+  stroke: var(--theme-elevation-150);
+}
+.seo-score circle + circle {
+  stroke: var(--ademato-gold);
+  stroke-linecap: round;
+  stroke-dasharray: 1;
+  transition: stroke-dashoffset 0.9s var(--ademato-ease);
+}
+.seo-review li b {
+  transition: color 0.3s;
 }

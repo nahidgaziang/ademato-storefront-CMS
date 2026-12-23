@@ -2,6 +2,7 @@ import { sql, type PostgresAdapter } from "@payloadcms/db-postgres"
 import type { PayloadRequest } from "payload"
 import { transaction } from "../cache/publication"
 import { reviewLabels, type ReviewState } from "../review"
+import { actorName } from "./activity"
 import { editorial } from "./journal"
 
 export async function connection(req: PayloadRequest) {
@@ -13,7 +14,7 @@ export async function startReview(req: PayloadRequest, id: number) {
   if (req.user?.role !== "contributor") return
   const tx = await transaction(req)
   await tx.execute(sql`INSERT INTO article_reviews(post_id, state, actor)
-    VALUES (${id}, 'draft', ${"contributor #" + req.user.id})`)
+    VALUES (${id}, 'draft', ${actorName(req.user)})`)
 }
 
 export async function reviewState(req: PayloadRequest, id: number) {

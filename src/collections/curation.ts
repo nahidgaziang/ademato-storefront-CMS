@@ -1,6 +1,7 @@
 import { APIError, type GlobalConfig, type PayloadRequest, type Where } from "payload"
 import { editorial, relationshipID } from "./journal"
 import { logAction } from "./activity"
+import { refuseOutdatedSave } from "./outdatedSave"
 import { beforePublication, afterPublication } from "../cache/publication"
 
 export const liveArticles: Where = {
@@ -34,6 +35,12 @@ export const featured: GlobalConfig = {
   },
   access: { read: editorial, update: editorial },
   hooks: {
+    beforeValidate: [
+      ({ req, data, originalDoc }) => {
+        refuseOutdatedSave(data, originalDoc, req)
+        return data
+      },
+    ],
     afterChange: [
       async ({ req, doc }) => {
         await logAction(req, "featured", "update", doc)
@@ -58,6 +65,7 @@ export const featured: GlobalConfig = {
       type: "relationship",
       relationTo: "posts",
       filterOptions: liveArticles,
+      admin: { allowCreate: false },
       maxDepth: 1,
     },
     {
@@ -66,6 +74,7 @@ export const featured: GlobalConfig = {
       type: "relationship",
       relationTo: "posts",
       filterOptions: liveArticles,
+      admin: { allowCreate: false },
       maxDepth: 1,
     },
   ],

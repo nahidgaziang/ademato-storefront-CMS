@@ -1,7 +1,8 @@
 "use client"
 
-import { useDocumentInfo, useFormFields } from "@payloadcms/ui"
-import { useEffect, useState } from "react"
+import { useDocumentInfo, useField, useFormFields } from "@payloadcms/ui"
+import { useEffect, useRef, useState } from "react"
+import { slugFromTitle } from "../seo/defaults"
 
 type Availability = "empty" | "invalid" | "checking" | "available" | "taken" | "unknown"
 
@@ -55,11 +56,34 @@ export function useSlugCheck(): Availability {
   return result?.key === key ? result.status : "checking"
 }
 
+// Follow the title until someone edits the address or it becomes public.
+function useSlugFrom(source: "title" | "name", published: boolean) {
+  const title = useFormFields(([fields]) => fields[source]?.value as string | undefined)
+  const { value: slug, setValue } = useField<string>({ path: "slug" })
+  const previous = useRef(title)
+  useEffect(() => {
+    const before = previous.current
+    if (before === title) return
+    previous.current = title
+    if (published || (slug && slug !== slugFromTitle(before || ""))) return
+    setValue(slugFromTitle(title || ""))
+  }, [published, setValue, slug, title])
+}
+
 export function SlugHint() {
+  const { initialData } = useDocumentInfo()
+  useSlugFrom("title", Boolean(initialData?.publishedAt))
   const status = useSlugCheck()
   return (
     <p className="slug-hint" data-check={status} role="status">
       {messages[status]}
     </p>
   )
+}
+
+// Renaming a saved author or topic never moves its address.
+export function NameSlugHint() {
+  const { id } = useDocumentInfo()
+  useSlugFrom("name", Boolean(id))
+  return <p className="slug-hint">{messages.empty}</p>
 }

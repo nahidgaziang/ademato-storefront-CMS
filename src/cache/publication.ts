@@ -20,6 +20,7 @@ type Article = {
   detail: string
   seo: string
   related: number[] | null
+  links: (number | string)[] | null
 }
 
 // Compare dependency metadata from the public tables only. Draft versions, staff
@@ -32,7 +33,10 @@ async function snapshot(tx: Awaited<ReturnType<typeof transaction>>) {
       json_build_array(p.slug,p.title,p.excerpt,m.id,m.updated_at)::text AS menu,
       json_build_array(p.slug,p.no_index,p.canonical_u_r_l,coalesce(p.public_modified_at,p.updated_at),
         c.slug,c.updated_at,s.slug,s.updated_at)::text AS seo,
-      refs.detail,refs.related
+      refs.detail,refs.related,
+      (SELECT json_agg(DISTINCT link) FROM jsonb_path_query(p.content,
+        '$.**.fields ? (@.linkType == "internal" && @.doc.relationTo == "posts").doc.value') link
+      ) AS links
     FROM posts p
     LEFT JOIN authors a ON a.id=p.author_id
     LEFT JOIN categories c ON c.id=p.category_id
@@ -74,7 +78,8 @@ async function snapshot(tx: Awaited<ReturnType<typeof transaction>>) {
       "cms-post-" + a.slug,
       a.card,
       a.detail,
-      related.map((item) => item.card)
+      related.map((item) => item.card),
+      a.links?.map((id) => ids.get(Number(id))?.slug ?? null)
     )
     add("cms-journal", a.card)
     add("cms-sitemap", a.seo)

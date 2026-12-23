@@ -1,13 +1,31 @@
-import { APIError, type Access, type CollectionConfig } from "payload"
+import { setTimeout as wait } from "node:timers/promises"
+import {
+  APIError,
+  ValidationError,
+  type Access,
+  type CollectionConfig,
+  type FieldAccess,
+} from "payload"
+
+export const minPasswordLength = 8
 
 const administrator: Access = ({ req }) => req.user?.role === "administrator"
+
+// Without a field rule, sorting articles by their creator follows these values for everyone.
+const ownDetail: FieldAccess = ({ req: { user }, id }) =>
+  user?.role === "administrator" || Boolean(user && id === user.id)
+
+const failedSignIns = ["AuthenticationError", "LockedAuth"]
+const failedSignInTime = 1000
+const failedSignInMessage =
+  "That email and password did not work. Five failed attempts lock an account for 15 minutes."
 
 export const users = (secure: boolean): CollectionConfig => ({
   slug: "users",
   admin: {
     useAsTitle: "email",
     group: "Administration",
-    defaultColumns: ["email", "role", "updatedAt"],
+    defaultColumns: ["email", "name", "role", "updatedAt"],
     hidden: ({ user }) => user?.role !== "administrator",
   },
   auth: {
@@ -27,10 +45,34 @@ export const users = (secure: boolean): CollectionConfig => ({
   },
   hooks: {
     beforeOperation: [
-      ({ operation }) => {
+      ({ operation, args, req }) => {
+        if (operation === "login") req.context.signInStarted = Date.now()
         if (operation === "forgotPassword") {
           throw new APIError("Contact an administrator for a password reset.", 403)
         }
+        // Payload accepts three characters by default.
+        if (operation !== "create" && operation !== "update" && operation !== "resetPassword") return
+        const password: unknown = args.data && "password" in args.data ? args.data.password : null
+        if (password === undefined || password === null || password === "") return
+        if (typeof password !== "string" || password.length < minPasswordLength) {
+          const message = `Use a password of at least ${minPasswordLength} characters.`
+          const error = new ValidationError({
+            req,
+            collection: "users",
+            errors: [{ path: "password", message }],
+          })
+          error.message = message
+          throw error
+        }
+      },
+    ],
+    afterError: [
+      // Answer in the same words and time, whether or not the address has an account.
+      async ({ error, context }) => {
+        if (!failedSignIns.includes(error.name)) return
+        const started = Number(context.signInStarted) || Date.now()
+        await wait(Math.max(0, started + failedSignInTime - Date.now()))
+        return { response: { errors: [{ message: failedSignInMessage }] } }
       },
     ],
     beforeChange: [
@@ -60,11 +102,22 @@ export const users = (secure: boolean): CollectionConfig => ({
     ],
   },
   fields: [
+    // Payload supplies the rest of this field.
+    { name: "email", type: "email", required: true, access: { read: ownDetail } },
+    {
+      name: "name",
+      label: "Full name",
+      type: "text",
+      maxLength: 100,
+      saveToJWT: true,
+      admin: { description: "Shown to colleagues in review notes and the activity history." },
+    },
     {
       name: "role",
       type: "select",
       required: true,
       defaultValue: "contributor",
+      access: { read: ownDetail },
       admin: {
         description:
           "Contributors submit drafts. Editors review and publish. Administrators can also reject submissions, reopen them and manage accounts.",

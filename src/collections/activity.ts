@@ -1,5 +1,6 @@
 import type { CollectionConfig, PayloadRequest } from "payload"
 import { beforePublication, afterPublication } from "../cache/publication"
+import { refuseOutdatedSave } from "./outdatedSave"
 
 // Preserve staff and document IDs after deletion. Do not copy user credentials,
 // article bodies, email addresses, or other private fields into the history.
@@ -28,13 +29,27 @@ export const activity: CollectionConfig = {
   ],
 }
 
+// Names can change or repeat, so keep the account number that identifies the person.
+export function actorName(user: { id: number | string; role: string; name?: string | null }) {
+  const account = user.role + " #" + user.id
+  const name = user.name?.trim()
+  return name ? name + " (" + account + ")" : account
+}
+
 export async function logAction(
   req: PayloadRequest,
   resource: string,
   action: string,
   doc: Record<string, unknown>
 ) {
-  const label = doc.title || doc.name || doc.slot || doc.filename || doc.slug
+  // These would otherwise show no label. Never record the email address of an account.
+  const other =
+    resource === "featured"
+      ? "Featured articles"
+      : resource === "users" && doc.role
+        ? doc.role + " #" + doc.id
+        : null
+  const label = doc.title || doc.name || doc.slot || doc.filename || doc.slug || other
   await req.payload.create({
     collection: "activity",
     req,
@@ -42,7 +57,7 @@ export async function logAction(
     depth: 0,
     data: {
       actor: req.user
-        ? req.user.role + " #" + req.user.id
+        ? actorName(req.user)
         : req.context.bootstrapAdmin
           ? "Initial setup"
           : "System",
@@ -62,13 +77,21 @@ export function audited(config: CollectionConfig): CollectionConfig {
     ...config,
     hooks: {
       ...hooks,
+      beforeValidate: [
+        // A failed sign-in or an unlock also changes the saved time of a staff account.
+        ({ data, originalDoc, req }) => {
+          if (observe) refuseOutdatedSave(data, originalDoc, req)
+          return data
+        },
+        ...(hooks.beforeValidate ?? []),
+      ],
       beforeChange: [...(observe ? [beforePublication] : []), ...(hooks.beforeChange ?? [])],
       beforeDelete: [...(observe ? [beforePublication] : []), ...(hooks.beforeDelete ?? [])],
       beforeOperation: [
         ...(hooks.beforeOperation ?? []),
         ({ operation, args, req }) => {
           if (operation === "restoreVersion") req.context.restoring = config.slug
-          if (operation === "update" || operation === "create")
+          if (operation === "update" || operation === "create" || operation === "restoreVersion")
             req.context.savingDraft = !!args.draft
         },
       ],

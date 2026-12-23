@@ -11,11 +11,12 @@ import {
 import { lockEditorial } from "../cache/publication"
 import type { Post } from "../payload-types"
 import { locked, reviewLabels, type Decision, type ReviewEntry, type ReviewState } from "../review"
-import { logAction } from "./activity"
+import { actorName, logAction } from "./activity"
 import { editorial, relationshipID } from "./journal"
 import { connection, reviewState } from "./reviewStore"
 import { pendingJobs } from "./workflow"
-import { validateActions } from "./blocks"
+import { validateActions, validateAddresses, validateLinks } from "./blocks"
+import { minExcerptLength } from "./journal"
 
 // A publish request can include the whole form. Never allow it to replace the approved copy.
 function changedField(data: Partial<Post>, previous: Post) {
@@ -86,7 +87,8 @@ export function completeArticle(article: Post) {
   return (
     title?.trim() &&
     title.length <= 160 &&
-    excerpt?.trim() &&
+    excerpt &&
+    excerpt.trim().length >= minExcerptLength &&
     excerpt.length <= 400 &&
     slug &&
     slug.length <= 120 &&
@@ -161,10 +163,12 @@ async function review(req: PayloadRequest, write: boolean) {
           400
         )
       validateActions(article.content?.root)
+      validateAddresses(article.content?.root)
+      validateLinks(article.content)
     }
     if (action === "changes" || action === "rejected")
       await req.payload.db.deleteMany({ collection: "payload-jobs", req, where: pendingJobs(id) })
-    const actor = req.user.role + " #" + req.user.id
+    const actor = actorName(req.user)
     await db.execute(sql`INSERT INTO article_reviews(post_id,state,actor,note)
       VALUES (${id},${action},${actor},${note})`)
     await logAction(req, "posts", reviewLabels[action], { id, title: article.title })

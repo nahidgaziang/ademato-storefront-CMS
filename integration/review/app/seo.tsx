@@ -4,10 +4,14 @@ import { storefront } from "../runtime/discovery"
 import { type Category, type Topic, categoryHref, subcategoryHref, site } from "./catalog"
 
 export function sectionMetadata(category: Category, page: number, sub?: Topic): Metadata {
-  const title = (sub ? sub.name + " — " : "") + category.name + " | Ademato Journal"
-  const description = sub
-    ? sub.name + " from the Ademato Journal's " + category.name + " series."
-    : (category.tagline ?? undefined)
+  const topic = sub ?? category
+  const title =
+    topic.seoTitle || (sub ? sub.name + " — " : "") + category.name + " | Ademato Journal"
+  const description =
+    topic.metaDescription ||
+    (sub
+      ? sub.name + " from the Ademato Journal's " + category.name + " series."
+      : (category.tagline ?? undefined))
   const url =
     site +
     (sub ? subcategoryHref(category, sub) : categoryHref(category)) +
@@ -48,7 +52,17 @@ export function StructuredData({ post }: { post: Story }) {
         author: author
           ? { "@type": author === "Ademato Editorial" ? "Organization" : "Person", name: author }
           : undefined,
-        publisher: { "@type": "Organization", name: "Ademato", url: site },
+        publisher: {
+          "@type": "Organization",
+          name: "Ademato",
+          url: site,
+          logo: {
+            "@type": "ImageObject",
+            url: site + "/optimized/logo-light.avif",
+            width: 1020,
+            height: 332,
+          },
+        },
         image: storefront.image(seo.socialImage)?.url,
       },
       {

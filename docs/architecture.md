@@ -1,6 +1,6 @@
 # Editorial architecture
 
-**Scope** · Stage 7.2 against storefront `3e641c4`. This describes the isolated implementation. Engineering approval, hosted staging and production cutover are pending.
+**Scope** · CMS and isolated reader against storefront `3e641c4`. This describes the isolated implementation. Engineering approval, hosted staging and production cutover are pending.
 
 The CMS owns editorial content and image choices. The storefront owns the page templates, navigation, watch inventory and commerce. An editor can publish to the running reader without a Git change, application build or restart. The original storefront still uses its own content.
 
@@ -45,8 +45,8 @@ The CMS pins patched transitive dependencies for the Lexical server DOM, Monaco 
 
 The [staff request handler](../src/proxy.ts) assigns a fresh script nonce to each admin and preview request. Both the request seen by Next.js and the browser response carry the same policy. Staff pages must remain dynamic and private. Development permits the local refresh connection and script evaluation. The compiled CMS uses nonce-authorized bootstrap scripts and same-origin scripts. The reader retains its own policy for the combination of static and dynamic pages. Both applications deny framing and set `nosniff`.
 
-- The first administrator is provisioned by a private command on an empty user table. Administrators manage accounts, resets and activity history. Registration and password reset by email are disabled. The configured CMS origin controls CORS and CSRF origins. HTTPS enables secure cookies. Sessions use SameSite Lax and an eight-hour token lifetime. Five failed logins trigger a 15-minute lock.
-- Contributors work on their own never-published drafts. Scheduled drafts are locked against contributor edits. Editors and administrators can publish, withdraw, curate and manage the library. Collection access and server hooks enforce the rules. GraphQL is disabled and the generic jobs API denies client operations.
+- The first administrator is provisioned by a private command on an empty user table. Administrators manage accounts, resets and activity history. Registration and password reset by email are disabled. The configured CMS origin controls CORS and CSRF origins. HTTPS enables secure cookies. Sessions use SameSite Lax and an eight-hour token lifetime. Five failed logins trigger a 15-minute lock. Every failed login gets the same message after one second. Only administrators can read, filter or sort by another person's email address or role.
+- Contributors work on their own never-published drafts. Scheduled drafts are locked against contributor edits. Editors and administrators can publish, withdraw, curate and manage the library. Collection access and server hooks enforce the rules. The notice that a record is in use follows them too. Only someone who can edit a record can [hold or take over its lock](../src/collections/locks.ts). GraphQL is disabled and the generic jobs API denies client operations.
 - The [workflow](../src/collections/workflow.ts) keeps draft revisions separate from published content. Staff preview reads the latest saved version subject to access checks. A scheduled change uses the latest saved revision when it runs. Archive cancels pending events. Restore returns a draft without reinstating the schedule.
 - [Startup](../src/instrumentation.ts) enables the Payload scheduler in the running Node.js service. It checks every 15 seconds for up to ten jobs. An offline worker delays publication. Check pending jobs before restoring a database or switching workers.
 
@@ -63,7 +63,7 @@ The [API contract](../README.md#published-content-api) describes the published e
 
 Sharp processes staff JPEG, PNG and WebP files. Trusted imports also accept the source AVIF files. Originals and derivatives live under private `uploads/`. Public inventory R2 access does not provide editorial storage. The reader requests versioned images through `/editorial-media/` and rechecks that the published owner still uses the image. The [variant cache](../integration/review/runtime/image-variants.ts) holds at most 128 results and 12 MiB per process, with up to four concurrent transforms.
 
-The [24 locations](../src/placementCatalog.ts) cover 3 homepage, 11 About and Team, 2 Journal, 2 Wholesale, 3 banner and 3 editorial page images. Below 768 pixels, a configured phone image takes priority. Local originals provide fallbacks. Journal promotions can follow article covers. The Journal reports unavailable content if the CMS cannot be reached.
+The [24 locations](../src/placementCatalog.ts) cover 3 homepage, 11 About and Team, 2 Journal, 2 Wholesale, 3 banner and 3 editorial page images. None of them uses the suggested 1200×1500 portrait size. The storefront's 4:5 frames show inventory photographs, and team photographs sit in square frames. Below 768 pixels, a configured phone image takes priority. Local originals provide fallbacks. Journal promotions can follow article covers. The Journal reports unavailable content if the CMS cannot be reached.
 
 [Discovery](../integration/review/runtime/discovery.ts) distinguishes review and public metadata explicitly. Review remains excluded from indexing. Published metadata includes canonical, social, BlogPosting and BreadcrumbList data. Former published slugs redirect with HTTP 308 while the destination is live. Withdrawn articles return 404. The [combined sitemap](../integration/review/app/sitemap.xml/route.ts) includes storefront pages, visible inventory and eligible Journal URLs. Incomplete sources return 503 with a retry interval. See [sitemap limits and release steps](../README.md#storefront-integration).
 
@@ -72,3 +72,11 @@ The [24 locations](../src/placementCatalog.ts) cover 3 homepage, 11 About and Te
 Use the [staging handover](staging-handover.md) for ordered imports, service configuration and recovery. The import preserves original article dates, paths, cover references and featured choices. Source keys make repeat runs safe for matching content. Resolve any conflicting staff edits before retrying. Back up the database and media together.
 
 Before scaling, measure the publication metadata scan per write, revision map per render, image processing memory and inventory access under expected traffic. Agree on the cache topology, worker ownership, backup targets and storage costs in the [Engineering checklist](engineering-review.md). The [local acceptance record](acceptance-qa.md) identifies the tested scope and outstanding hosted checks.
+
+## Internal links
+
+An internal link stores the article's ID. Drafts accept links to articles only. Publication also requires the target to be live. The delivery API resolves each ID to the current address, so a renamed target keeps working. Publication records include the target IDs, so renaming or withdrawing an article refreshes the pages that link to it. A withdrawn target leaves its text on the page without a link.
+
+## Staff interface
+
+`src/admin/theme.css` holds the palette, type, motion and dark theme. It overrides Payload's own styles, which sit in the `payload-default` cascade layer. `src/admin/Motion.tsx` holds the interactive parts. Motion follows the public site's timing and stops when the device asks for reduced motion. The interface uses the font packages already installed for the article preview, with no new dependency.

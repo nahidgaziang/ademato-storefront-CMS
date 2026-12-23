@@ -5,7 +5,7 @@ import { cache } from "react"
 import { notFound, permanentRedirect } from "next/navigation"
 import { retired } from "../collections/journal"
 import type { Post } from "../payload-types"
-import { journal, resolveCopy, site } from "./defaults"
+import { journal, publisher, resolveCopy, site } from "./defaults"
 
 export { liveArticles as published } from "../collections/curation"
 
@@ -85,7 +85,7 @@ export function publishedSEO(doc: Post) {
         author: byline
           ? { "@type": byline === "Ademato Editorial" ? "Organization" : "Person", name: byline }
           : undefined,
-        publisher: { "@type": "Organization", name: "Ademato", url: site },
+        publisher,
         image: photo?.url,
       },
       {

@@ -1,5 +1,6 @@
 import assert from "node:assert/strict"
 import { readFileSync, readdirSync } from "node:fs"
+import { createRequire } from "node:module"
 import { join, resolve } from "node:path"
 
 // Before sending even synthetic data, verify both the compiled service adapters
@@ -25,6 +26,14 @@ assert.doesNotMatch(
   bundle,
   /api\.airtable\.com|api\.cloudinary\.com|AIRTABLE_API_KEY|PORTAL_CONCIERGE_TOKEN/
 )
+// The forms fail silently in the browser if the resolver cannot read zod's errors.
+const installed = createRequire(join(root, "package.json"))
+const { z } = installed("zod")
+const form = z.object({ name: z.string().min(1, "Name is required") })
+const checked = await installed("@hookform/resolvers/zod").zodResolver(form)({ name: "" }, undefined, {
+  fields: {},
+})
+assert.equal(checked.errors.name?.message, "Name is required", "Form errors must reach the page")
 const origin = "http://127.0.0.1:3100"
 async function request(path, options, status = 200) {
   const r = await fetch(origin + path, {

@@ -2,6 +2,9 @@ import { schedulePublishHandler } from "@payloadcms/ui/utilities/schedulePublish
 import { editorial, relationshipID } from "../collections/journal"
 import { completeArticle } from "../collections/reviews"
 import { reviewState } from "../collections/reviewStore"
+import { requireLiveLinks, validateActions } from "../collections/blocks"
+import { requirePublished } from "../collections/curation"
+import { scheduledArticles } from "../collections/workflow"
 import { commitTransaction, initTransaction, killTransaction } from "payload"
 import { lockEditorial } from "../cache/publication"
 
@@ -52,6 +55,16 @@ async function scheduleSavedArticle(
         error:
           "Complete the title, slug, excerpt, body, author, category and subcategory, then save the draft.",
       }
+    }
+    // Nobody may be watching when the release runs, so report what would stop it now.
+    try {
+      validateActions(article.content?.root)
+      await requireLiveLinks(req, article.content, id, (ids) => scheduledArticles(req, ids))
+      await requirePublished(req, article.related ?? [], id)
+    } catch (error) {
+      if (error instanceof Error && "status" in error && error.status === 400)
+        return { error: error.message }
+      throw error
     }
   }
   return schedulePublishHandler(args)

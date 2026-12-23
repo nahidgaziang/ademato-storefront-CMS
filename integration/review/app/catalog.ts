@@ -2,7 +2,12 @@ import type { Card, ImageData } from "./content"
 
 import { site } from "../runtime/discovery"
 export { site }
-export type Topic = { name: string; slug: string }
+export type Topic = {
+  name: string
+  slug: string
+  seoTitle?: string | null
+  metaDescription?: string | null
+}
 export type Category = Topic & { tagline?: string | null; subcategories: Topic[] }
 export type MenuCard = Pick<Card, "slug" | "title" | "excerpt" | "cover">
 export const categoryHref = (c: Topic) => "/journal/" + c.slug

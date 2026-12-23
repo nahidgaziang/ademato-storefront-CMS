@@ -1,6 +1,18 @@
 export const site = "https://www.adematowatches.com"
 export const journal = site + "/journal"
 
+export const publisher = {
+  "@type": "Organization",
+  name: "Ademato",
+  url: site,
+  logo: {
+    "@type": "ImageObject",
+    url: site + "/optimized/logo-light.avif",
+    width: 1020,
+    height: 332,
+  },
+}
+
 export function slugFromTitle(title: string) {
   return title
     .normalize("NFKD")

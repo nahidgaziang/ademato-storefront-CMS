@@ -1,7 +1,7 @@
 import { RichText, type JSXConvertersFunction } from "@payloadcms/richtext-lexical/react"
 import type { ReactNode } from "react"
 import type { Media, Post } from "../../payload-types"
-import { action, isEditorialLink } from "../../editorialLinks"
+import { action, isEditorialLink, linkedArticle } from "../../editorialLinks"
 import { site } from "../../seo/defaults"
 function Photograph({
   image,
@@ -63,11 +63,26 @@ function button({ node }: { node: { fields: unknown } }) {
     </p>
   )
 }
+// Reviewers can follow a chosen article even before the link is live for readers.
+function textLink(fields: unknown, children: ReactNode) {
+  const article = linkedArticle(fields)
+  if (!article) {
+    const url = fields && typeof fields === "object" && "url" in fields ? fields.url : null
+    return link(url, children)
+  }
+  if (article.live && article.slug) return link(site + "/journal/" + article.slug, children)
+  return (
+    <a href={"/preview/" + article.id} title="This article is not published yet">
+      {children}
+    </a>
+  )
+}
+
 const converters: JSXConvertersFunction = ({ defaultConverters }) => ({
   ...defaultConverters,
   blocks: { callToAction: button, watchLink: button },
   table: ({ node, nodesToJSX }) => (
-    <div className="journal-table">
+    <div className="journal-table" role="region" aria-label="Table" tabIndex={0}>
       <table>
         <tbody>{nodesToJSX({ nodes: node.children })}</tbody>
       </table>
@@ -82,7 +97,7 @@ const converters: JSXConvertersFunction = ({ defaultConverters }) => ({
       </Tag>
     )
   },
-  link: ({ node, nodesToJSX }) => link(node.fields?.url, nodesToJSX({ nodes: node.children })),
+  link: ({ node, nodesToJSX }) => textLink(node.fields, nodesToJSX({ nodes: node.children })),
   autolink: ({ node, nodesToJSX }) => link(node.fields?.url, nodesToJSX({ nodes: node.children })),
   upload: ({ node }) =>
     node.relationTo === "media" ? <Photograph image={node.value as Media} /> : null,
@@ -113,7 +128,8 @@ export function Article({ doc }: { doc: Post }) {
     new Intl.DateTimeFormat("en-US", { dateStyle: "long", timeZone: "UTC" }).format(
       new Date(published)
     )
-  const minutes = doc.readingMinutes || Math.max(1, Math.ceil(words(doc.content?.root) / 220))
+  const chosen = Math.max(0, Math.round(doc.readingMinutes ?? 0))
+  const minutes = chosen || Math.max(1, Math.ceil(words(doc.content?.root) / 220))
   return (
     <>
       <nav>

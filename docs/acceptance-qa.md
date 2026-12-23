@@ -45,11 +45,62 @@ SEO scored 69 on all four checks. Crawlability was the only failed SEO audit, as
 
 The existing review article “The Art of Collecting Rolex Watches” starts its body with an H6 after the page H1. Review the repeated heading in the editor before release. The existing content was left intact.
 
+## Full review, 22 December 2026
+
+This pass repeated every staff task in a browser and over HTTP, using a disposable PostgreSQL 16 database, Node.js 24.24.0 and storefront revision `3e641c4`. It started from a clean clone and also upgraded, rolled back and upgraded an existing database again. The second run of each import created nothing.
+
+Problems found and corrected:
+
+- A page left open could replace newer work without notice. Someone could edit, be taken over by a colleague who saved, then save their older copy. The CMS now refuses that save, explains why and leaves the text on the page to copy. Editing after your own unpublish no longer reports a conflict with another person.
+- An address such as `www.example.org` was accepted in the link panel and then removed from the published page without notice. `/shop?q=a+b` was rewritten into an unusable address on save. The panel now explains a bad address, publishing names the link, and valid addresses are kept as written.
+- An article could not be unpublished once an article it linked to or listed as related had been withdrawn. Newer rules on excerpts, reading times and links had the same effect on older articles. Those rules now apply when an article is published, never when it is withdrawn, archived or restored as a draft.
+- A scheduled release could fail later because of a link to an unpublished article. The scheduling panel now refuses it and gives the reason.
+- A publication date chosen east of Greenwich could appear a day early. The override now stores a day instead of a clock time.
+- Icon buttons, list checkboxes and choice boxes had no names for screen readers or tooltips. The account page scrolled sideways on phones. The close button in the phone menu covered the logo. The automated accessibility findings fell from 145 to 5 across 21 staff screens.
+- The watch listing block squeezed its labels beside the boxes, and the caption suggestion button had no styling. An unsupported file such as an SVG was described as damaged. New authors and topics did not fill in their own slug. Unnamed staff accounts appeared without a label in the activity history.
+
+- In the review storefront, the price, similar watch, concierge and sell forms did nothing when a field was wrong. The forms library could not read the errors of the newer validation library. It is now a compatible version, and the commerce verifier checks for this.
+
+An access review on 22 December 2026 tightened four rules:
+
+- Editors can no longer filter or sort by the email addresses and roles of other staff.
+- An editing lock now needs permission to edit that record, and only its holder can release it.
+- Failed sign-ins get one message after the same delay.
+- The measurements stored with a photograph always come from the file.
+
+All 35 automated cases then passed with none skipped, and two of them cover these rules. The lock made by opening an edit page was checked separately against the running CMS.
+
+Checked without further problems: access for each role and for visitors on every collection, account lockout and password rules, response headers, hostile text and uploads, the review flow, versions, bulk actions, featured articles, website images, search metadata, structured data, the sitemap, redirects and withdrawal. The 21 staff screens and the public Journal had no page-level overflow at six widths.
+
+Known limits:
+
+- Payload copies a button or watch listing into the article a moment after it changes. Saving within that moment leaves the change unsaved. The page shows it as unsaved and warns before closing.
+- The notice that someone else is editing gives an account number, not a name, because editors cannot read other staff accounts.
+- If one account signs in from several places in the same instant, only the last session stays open.
+- Five automated accessibility findings remain in Payload's own tabs and image buttons.
+- The browser checks used Chromium only.
+- The Sold Archive page in the storefront links to the similar watch form without a watch. That form then cannot be sent and shows no message. The storefront needs to accept the request without a watch or show the reason. The storefront code was not changed here.
+
+The shop was checked with the live inventory on the same day. The verifier found 4,977 watch addresses and 5,010 sitemap entries, and passed its product links and 15 simulated submissions. In the browser, 17 shop and company pages had no errors, missing photographs or page-level overflow at 390, 768 and 1440 pixels. Search, filters, sorting, further results, product photographs and every form worked. A watch chosen from the refreshed list in the CMS opened its live product page from the published article.
+
+## Final pass, 23 December 2026
+
+This pass installed the branch from GitHub into an empty database and compared it with the assignment section by section. All 274 text blocks in the ten original articles, with their headings, dates and addresses, matched the storefront source. The five older redirects still work.
+
+Changes made:
+
+- The watch list renews itself when staff search. It previously changed only when someone ran a command, so new watches were missing from the picker. The picker now also says when it is searching and when nothing matches.
+- A photograph's page names the articles that use it and links to them. It previously gave a count. Contributors see the names of their own drafts only.
+- The CMS no longer sends Payload's anonymous usage data.
+- WebP originals are stored unchanged. Payload compressed them again on upload, on a copy and each time the focal point moved. The earlier correction covered JPEG and PNG only. The migrated AVIF originals were compared with the storefront files and all 32 matched.
+
+All 37 automated cases passed with none skipped. The staff walkthroughs, the timed publication test and both storefront verifiers were repeated. The accessibility check still reports the five findings in Payload's own controls. The hosted checks below remain open.
+
 ## Coverage and limits
 
 The responsive sweep covered 30 screens at 320, 360, 390, 768, 1024 and 1440 CSS pixels in Chromium. It checked page-level overflow and image failures, with screenshot inspection of key screens and separate interactive checks. No page-level horizontal overflow remained in that sweep. Long filenames and document names may use an ellipsis. The staff list retains its own horizontal scrolling area.
 
-The 22 automated cases passed with zero skips. The scheduling check, integration verifier and commerce verifier run separately. See [verification instructions](../README.md#verification) and [the storefront review](../README.md#isolated-storefront-review). Use disposable data for all write tests. A PostgreSQL client warning about overlapping queries appeared during the tests. Review it before a future driver upgrade.
+The automated cases passed with zero skips. Each review above gives its own count. The scheduling check, integration verifier and commerce verifier run separately. See [verification instructions](../README.md#verification) and [the storefront review](../README.md#isolated-storefront-review). Use disposable data for all write tests. A PostgreSQL client warning about overlapping queries appeared during the tests. Review it before a future driver upgrade.
 
 ## Release work
 
