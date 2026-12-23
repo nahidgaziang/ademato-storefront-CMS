@@ -12,7 +12,7 @@ See the [architecture](architecture.md) for current boundaries and the [review c
 | Platform | Choose a persistent Node.js service, PostgreSQL, durable private uploads, worker supervision, alert recipients and backup retention. Confirm acceptable data loss and time to recover. An editorial R2 adapter would require separate implementation and testing. |
 | Storefront | Adopt the editorial reader, image handler, combined sitemap and revalidation endpoint in the staging application. Preserve the approved commerce handlers and existing inventory pipeline. Keep the local simulation isolated. Confirm the staging edge can cache the intended public responses without exposing private routes. |
 | Editorial | Name the account administrator, verify a recovery contact and approve imported content, featured selections and image crops. Agree on a content freeze for migration and rollback. |
-| Budget owner | Record estimated monthly cost and approval for compute, database and backups, media capacity and transfer, image processing, logging, monitoring and any Cloudflare plan change. Confirm existing allowances before committing spend. |
+| Budget owner | Record estimated monthly cost and approval for compute, database and backups, media capacity and transfer, image processing, logging, monitoring and any Cloudflare plan change. Confirm existing allowances before committing spend. As a starting size, the imported Journal and 24 website images used 24 MB of files and an 11 MB database, and the running CMS used 480 to 660 MB of memory. |
 
 ## Configuration reference
 

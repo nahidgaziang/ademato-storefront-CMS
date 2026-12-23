@@ -1,6 +1,6 @@
 # Editorial architecture
 
-**Scope** · Stage 7.2 against storefront `3e641c4`. This describes the isolated implementation. Engineering approval, hosted staging and production cutover are pending.
+**Scope** · CMS and isolated reader against storefront `3e641c4`. This describes the isolated implementation. Engineering approval, hosted staging and production cutover are pending.
 
 The CMS owns editorial content and image choices. The storefront owns the page templates, navigation, watch inventory and commerce. An editor can publish to the running reader without a Git change, application build or restart. The original storefront still uses its own content.
 
@@ -63,7 +63,7 @@ The [API contract](../README.md#published-content-api) describes the published e
 
 Sharp processes staff JPEG, PNG and WebP files. Trusted imports also accept the source AVIF files. Originals and derivatives live under private `uploads/`. Public inventory R2 access does not provide editorial storage. The reader requests versioned images through `/editorial-media/` and rechecks that the published owner still uses the image. The [variant cache](../integration/review/runtime/image-variants.ts) holds at most 128 results and 12 MiB per process, with up to four concurrent transforms.
 
-The [24 locations](../src/placementCatalog.ts) cover 3 homepage, 11 About and Team, 2 Journal, 2 Wholesale, 3 banner and 3 editorial page images. Below 768 pixels, a configured phone image takes priority. Local originals provide fallbacks. Journal promotions can follow article covers. The Journal reports unavailable content if the CMS cannot be reached.
+The [24 locations](../src/placementCatalog.ts) cover 3 homepage, 11 About and Team, 2 Journal, 2 Wholesale, 3 banner and 3 editorial page images. None of them uses the suggested 1200×1500 portrait size. The storefront's 4:5 frames show inventory photographs, and team photographs sit in square frames. Below 768 pixels, a configured phone image takes priority. Local originals provide fallbacks. Journal promotions can follow article covers. The Journal reports unavailable content if the CMS cannot be reached.
 
 [Discovery](../integration/review/runtime/discovery.ts) distinguishes review and public metadata explicitly. Review remains excluded from indexing. Published metadata includes canonical, social, BlogPosting and BreadcrumbList data. Former published slugs redirect with HTTP 308 while the destination is live. Withdrawn articles return 404. The [combined sitemap](../integration/review/app/sitemap.xml/route.ts) includes storefront pages, visible inventory and eligible Journal URLs. Incomplete sources return 503 with a retry interval. See [sitemap limits and release steps](../README.md#storefront-integration).
 

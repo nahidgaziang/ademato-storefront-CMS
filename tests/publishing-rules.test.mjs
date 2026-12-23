@@ -353,6 +353,41 @@ test("Uploads keep the original file, explain refusals and share a 1200 by 630 i
   assert.deepEqual([info.format, info.width, info.height], ["jpeg", 1200, 630])
 })
 
+test("A photograph's page names the articles that use it to staff who may read them", async (t) => {
+  const token = await signIn(email, password)
+  const clean = cleaner(t)
+  const { create } = await articles(token, clean)
+  const form = new FormData()
+  const bytes = await sharp({ create: { width: 40, height: 30, channels: 3, background: "#254" } })
+    .png()
+    .toBuffer()
+  form.append("file", new Blob([bytes], { type: "image/png" }), "used.png")
+  form.append("_payload", JSON.stringify({ alt: "Blue dial" }))
+  const { doc: photo } = await ok("media", { token, method: "POST", form })
+  clean("media/" + photo.id, token)
+  const title = "Private " + randomUUID()
+  const article = await create("draft", { title, coverImage: photo.id })
+  const account = { email: randomUUID() + "@example.test", password: "Long-test-password-1" }
+  const { doc: contributor } = await ok("users", {
+    token,
+    method: "POST",
+    data: { ...account, name: "Test contributor", role: "contributor" },
+  })
+  clean("users/" + contributor.id, token)
+  const page = async (staff) => {
+    const headers = { authorization: "JWT " + staff }
+    const response = await fetch(base + "/admin/collections/media/" + photo.id, { headers })
+    assert.equal(response.status, 200)
+    return response.text()
+  }
+  const link = "/admin/collections/posts/" + article.id
+  const shown = await page(token)
+  assert.ok(shown.includes(title) && shown.includes(link))
+  const hidden = await page(await signIn(account.email, account.password))
+  assert.ok(hidden.includes("Image usage"))
+  assert.ok(!hidden.includes(title) && !hidden.includes(link))
+})
+
 test("Topics deliver their own search copy", async (t) => {
   if (!key) return t.skip("Set the test read token.")
   const token = await signIn(email, password)

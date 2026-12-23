@@ -12,12 +12,14 @@ export function WatchField({ path, readOnly }: TextFieldClientProps) {
   })
   const [query, setQuery] = useState("")
   const [matches, setMatches] = useState<string[]>([])
-  const [failed, setFailed] = useState(false)
+  const [status, setStatus] = useState("")
   useEffect(() => {
     setMatches([])
+    setStatus("")
     if (query.trim().length < 2) return
     const controller = new AbortController()
     const timer = setTimeout(async () => {
+      setStatus("Searching…")
       try {
         const response = await fetch("/api/watch-links?q=" + encodeURIComponent(query.trim()), {
           signal: controller.signal,
@@ -25,11 +27,14 @@ export function WatchField({ path, readOnly }: TextFieldClientProps) {
         if (!response.ok) throw Error()
         const result = await response.json()
         if (!controller.signal.aborted) {
-          setFailed(false)
           setMatches(result.items)
+          setStatus(
+            result.items.length ? "" : "No watch matches. Try fewer words or paste a listing link below."
+          )
         }
       } catch {
-        if (!controller.signal.aborted) setFailed(true)
+        if (!controller.signal.aborted)
+          setStatus("Search unavailable. Paste a listing link below.")
       }
     }, 250)
     return () => {
@@ -65,7 +70,7 @@ export function WatchField({ path, readOnly }: TextFieldClientProps) {
           ))}
         </div>
       )}
-      {failed && <p>Search unavailable. Paste a listing link below.</p>}
+      <p role="status">{status}</p>
       <label className="field-label">
         <span>
           Ademato watch URL <span className="required">*</span>
@@ -79,7 +84,7 @@ export function WatchField({ path, readOnly }: TextFieldClientProps) {
         />
       </label>
       <p className="field-description">
-        Results come from the last imported list of watches. Confirm availability before
+        The list follows the public shop and renews every hour. Confirm availability before
         publishing.
       </p>
       {showError && <p role="alert">{errorMessage}</p>}

@@ -150,7 +150,7 @@ Type `/` on an empty line in the article body and choose a block.
 - **Call to action** accepts button text and a storefront path such as `/shop` or a full HTTPS address.
 - **Watch listing** accepts an Ademato listing URL or a path under `/watches/`. Search by model, reference or SKU when the listing URL includes those terms.
 
-Run `npm run refresh:watch-links` from the CMS directory to build or refresh the local search index from the public sitemap. The ignored `watch-links.json` file contains paths only. Search uses this snapshot until the next manual refresh. Verify the destination and availability before publishing. Pasting a listing URL also works without the snapshot.
+The CMS builds the watch list from the public sitemap on the first search and renews it when a search finds it more than an hour old. The ignored `watch-links.json` file contains paths only. If the public site cannot be reached, search keeps the saved list and tries again after five minutes. `npm run refresh:watch-links` renews it at once. Verify the destination and availability before publishing. Pasting a listing URL also works without the list.
 
 ## Import the existing Journal
 

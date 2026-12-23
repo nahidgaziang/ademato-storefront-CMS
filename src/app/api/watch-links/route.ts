@@ -1,7 +1,7 @@
 import config from "@payload-config"
 import { getPayload } from "payload"
-import { readFile } from "node:fs/promises"
 import { destination } from "../../../editorialLinks"
+import { watchLinks } from "../../../watchLinks"
 
 export async function GET(request: Request) {
   const payload = await getPayload({ config })
@@ -11,7 +11,9 @@ export async function GET(request: Request) {
   if (query.length < 2 || query.length > 100) return Response.json({ items: [] })
   const words = query.split(/[^a-z0-9]+/).filter(Boolean)
   try {
-    const paths: string[] = JSON.parse(await readFile("watch-links.json", "utf8"))
+    const paths = await watchLinks(() =>
+      payload.logger.warn("Watch list refresh failed. Using the saved list.")
+    )
     const items = paths
       .filter(
         (p) =>

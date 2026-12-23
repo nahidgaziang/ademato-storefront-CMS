@@ -1,6 +1,6 @@
 # Engineering review and acceptance
 
-**Status** · Local QA recorded for `3c95e55` against storefront `3e641c4`. Manual acceptance, a review of the candidate branch, hosted demonstration and release approval remain open. Record each result against the exact revisions under review. A local pass alone cannot close a hosted check.
+**Status** · Local QA covers the head of `fix/editorial-review-findings` against storefront `3e641c4`. Results are in the [acceptance record](acceptance-qa.md). Manual acceptance, a review of the candidate branch, hosted demonstration and release approval remain open. Record each result against the exact revisions under review. A local pass alone cannot close a hosted check.
 
 | Review item | Record before approval |
 | --- | --- |

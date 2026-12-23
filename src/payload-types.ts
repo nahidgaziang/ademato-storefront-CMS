@@ -296,7 +296,7 @@ export interface Post {
   readingMinutes?: number | null;
   createdBy?: (number | null) | User;
   /**
-   * Optional past date for the byline. Applies on publication. Use Schedule publish for a future release.
+   * Optional. Today or an earlier date for the byline. Applies on publication. Use Schedule publish for a future release.
    */
   publicationDate?: string | null;
   publishedAt?: string | null;
@@ -398,9 +398,6 @@ export interface Media {
 export interface Author {
   id: number;
   name: string;
-  /**
-   * Use lowercase words separated by hyphens.
-   */
   slug: string;
   bio?: string | null;
   updatedAt: string;
@@ -413,9 +410,6 @@ export interface Author {
 export interface Category {
   id: number;
   name: string;
-  /**
-   * Use lowercase words separated by hyphens.
-   */
   slug: string;
   tagline?: string | null;
   /**
@@ -437,9 +431,6 @@ export interface Subcategory {
   id: number;
   category: number | Category;
   name: string;
-  /**
-   * Use lowercase words separated by hyphens.
-   */
   slug: string;
   /**
    * Aim for up to 60 characters. Leave blank to use the name.

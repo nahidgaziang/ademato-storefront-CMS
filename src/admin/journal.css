@@ -466,6 +466,10 @@
   gap: 0.4rem;
   max-width: none;
 }
+/* Keep the announcement area on the page while it has nothing to say. */
+.watch-field [role="status"]:empty {
+  position: absolute;
+}
 .watch-matches {
   display: grid;
   max-height: 17rem;

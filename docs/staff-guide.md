@@ -51,7 +51,7 @@ Give the reader a clear opening paragraph, short sections and photographs that s
 Type **/** on an empty line to open the block menu.
 
 - **Call to action** adds a button. Try “Browse the collection” linked to **/shop**. You can also use a full secure web address starting with **https://**.
-- **Watch listing** links to a specific watch. Search for a model, reference or stock code. If it is missing, paste the Ademato listing address. Open the link and check availability before publication. After changing a button, pause for a second before saving. If the page still says there are unsaved changes, save again.
+- **Watch listing** links to a specific watch. Search for a model, reference or stock code. The list follows the public shop and renews every hour. If a watch is missing, paste the Ademato listing address. Open the link and check availability before publication. After changing a button, pause for a second before saving. If the page still says there are unsaved changes, save again.
 - **Table** helps readers compare specifications. Check headings and horizontal scrolling on a phone. The table editor is experimental.
 
 ### Connect other stories
@@ -81,7 +81,7 @@ Open **Journal → Media library** to search by filename, description, caption o
 
 ### Check where a file appears
 
-Open the photograph in the library. Check **Image usage** for article and revision counts and any listed website locations before replacing it. If you cannot find a photograph in the picker, clear the filters and try part of its filename.
+Open the photograph in the library. **Image usage** counts the articles and saved revisions that use it and links to those articles and to any website locations. Check them before replacing it. If you cannot find a photograph in the picker, clear the filters and try part of its filename.
 
 > **Changing one use only**
 >

@@ -1,8 +1,11 @@
 import test from "node:test"
 import assert from "node:assert/strict"
+import { mkdtemp, readFile, rm, utimes, writeFile } from "node:fs/promises"
+import { tmpdir } from "node:os"
+import { join } from "node:path"
 import { discovery, site } from "../integration/review/runtime/discovery.ts"
 import { mergePages, renderSitemap } from "../integration/review/runtime/sitemap.ts"
-import { watchPaths } from "../scripts/watch-sitemap.mjs"
+import { watchLinks, watchPaths } from "../src/watchLinks.ts"
 
 const url = site + "/journal/story"
 const date = "2026-10-15T00:00:00.000Z"
@@ -89,6 +92,40 @@ test("The CMS watch picker accepts a complete flat or partitioned sitemap only",
   assert.deepEqual(await watchPaths(read), ["/watches/AD-26-1234", "/watches/second"])
   files.set(root, index.replace(site, "https://example.org"))
   await assert.rejects(watchPaths(read), /Unexpected/)
+})
+
+test("The watch picker renews an old list and keeps it when the shop cannot be reached", async (t) => {
+  const folder = await mkdtemp(join(tmpdir(), "watch-links-"))
+  t.after(() => rm(folder, { recursive: true }))
+  const file = join(folder, "watch-links.json")
+  const xml = renderSitemap(site, mergePages(site, base, []), null)
+  let reads = 0
+  let online = true
+  const read = async () => {
+    reads++
+    return new Response(xml, { status: online ? 200 : 503 })
+  }
+  const failures = []
+  const list = () => watchLinks((error) => failures.push(error), file, read)
+  const current = ["/watches/AD-26-1234"]
+  assert.deepEqual(await Promise.all([list(), list()]), [current, current])
+  assert.equal(reads, 1)
+
+  await writeFile(file, JSON.stringify(["/watches/old"]))
+  assert.deepEqual(await list(), ["/watches/old"])
+  assert.equal(reads, 1)
+  const old = new Date(Date.now() - 2 * 60 * 60 * 1000)
+  await utimes(file, old, old)
+  assert.deepEqual(await list(), current)
+
+  await utimes(file, old, old)
+  online = false
+  assert.deepEqual(await list(), current)
+  assert.equal(failures.length, 1)
+  const attempts = reads
+  assert.deepEqual(await list(), current)
+  assert.equal(reads, attempts)
+  assert.deepEqual(JSON.parse(await readFile(file, "utf8")), current)
 })
 
 test("A flat sitemap switches to an index after 50,000 locations without losing boundary rows", () => {

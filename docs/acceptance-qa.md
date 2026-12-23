@@ -83,11 +83,23 @@ Known limits:
 
 The shop was checked with the live inventory on the same day. The verifier found 4,977 watch addresses and 5,010 sitemap entries, and passed its product links and 15 simulated submissions. In the browser, 17 shop and company pages had no errors, missing photographs or page-level overflow at 390, 768 and 1440 pixels. Search, filters, sorting, further results, product photographs and every form worked. A watch chosen from the refreshed list in the CMS opened its live product page from the published article.
 
+## Final pass, 23 December 2026
+
+This pass installed the branch from GitHub into an empty database and compared it with the assignment section by section. All 274 text blocks in the ten original articles, with their headings, dates and addresses, matched the storefront source. The five older redirects still work.
+
+Changes made:
+
+- The watch list renews itself when staff search. It previously changed only when someone ran a command, so new watches were missing from the picker. The picker now also says when it is searching and when nothing matches.
+- A photograph's page names the articles that use it and links to them. It previously gave a count. Contributors see the names of their own drafts only.
+- The CMS no longer sends Payload's anonymous usage data.
+
+All 37 automated cases passed with none skipped. The staff walkthroughs, the timed publication test and both storefront verifiers were repeated. The accessibility check still reports the five findings in Payload's own controls. The hosted checks below remain open.
+
 ## Coverage and limits
 
 The responsive sweep covered 30 screens at 320, 360, 390, 768, 1024 and 1440 CSS pixels in Chromium. It checked page-level overflow and image failures, with screenshot inspection of key screens and separate interactive checks. No page-level horizontal overflow remained in that sweep. Long filenames and document names may use an ellipsis. The staff list retains its own horizontal scrolling area.
 
-The 22 automated cases passed with zero skips. The scheduling check, integration verifier and commerce verifier run separately. See [verification instructions](../README.md#verification) and [the storefront review](../README.md#isolated-storefront-review). Use disposable data for all write tests. A PostgreSQL client warning about overlapping queries appeared during the tests. Review it before a future driver upgrade.
+The automated cases passed with zero skips. Each review above gives its own count. The scheduling check, integration verifier and commerce verifier run separately. See [verification instructions](../README.md#verification) and [the storefront review](../README.md#isolated-storefront-review). Use disposable data for all write tests. A PostgreSQL client warning about overlapping queries appeared during the tests. Review it before a future driver upgrade.
 
 ## Release work
 

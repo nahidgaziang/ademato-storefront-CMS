@@ -121,6 +121,7 @@ export default buildConfig({
     importMap: { baseDir: import.meta.dirname },
   },
   graphQL: { disable: true },
+  telemetry: false,
   hooks: { afterError: [fieldErrors] },
   jobs: {
     // The admin scheduling drawer uses server functions. Keep the generic job API private.
