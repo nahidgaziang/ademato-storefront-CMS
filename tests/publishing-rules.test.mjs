@@ -286,20 +286,20 @@ test("Lists keep their starting number in delivery", async (t) => {
   assert.equal(story.content[0].start, 3)
 })
 
-test("Passwords need twelve characters and staff names appear in the history", async (t) => {
+test("Passwords need eight characters and staff names appear in the history", async (t) => {
   const token = await signIn(email, password)
   const account = { email: randomUUID() + "@example.test", role: "editor", name: "Test Editor" }
-  for (const weak of ["abc", "elevenchars"])
-    await refused(/at least 12 characters/, "users", {
+  for (const weak of ["abc", "7-chars"])
+    await refused(/at least 8 characters/, "users", {
       token,
       method: "POST",
       data: { ...account, password: weak },
     })
-  const secret = randomUUID()
+  const secret = randomUUID().slice(0, 8)
   const { doc } = await ok("users", { token, method: "POST", data: { ...account, password: secret } })
   const clean = cleaner(t)
   clean("users/" + doc.id, token)
-  await refused(/at least 12 characters/, "users/" + doc.id, {
+  await refused(/at least 8 characters/, "users/" + doc.id, {
     token,
     method: "PATCH",
     data: { password: "short" },

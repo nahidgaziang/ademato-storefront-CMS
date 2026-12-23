@@ -33,7 +33,7 @@ Use Node.js 24.24.0, npm and a dedicated PostgreSQL database. PostgreSQL 17 is t
 1. Run `npm ci`.
 2. Copy `.env.example` to `.env`. Set `DATABASE_URL` to the PostgreSQL connection string and `PAYLOAD_SECRET` to a private random value. Generate a secret with `node -p "require('node:crypto').randomBytes(32).toString('hex')"`. Keep the same secret across restarts. Keep `CMS_ORIGIN` at `http://localhost:3001` for local use.
 3. Run `npm run migrate` to apply the checked-in schema. Automatic schema changes are disabled.
-4. Run `npm run create-admin` in a private terminal. Enter an email and store the generated password in a password manager. Run this command only on an empty user table. Browser registration is disabled. Staff passwords need at least 12 characters.
+4. Run `npm run create-admin` in a private terminal. Enter an email and store the generated password in a password manager. Run this command only on an empty user table. Browser registration is disabled. Staff passwords need at least 8 characters.
 5. Run `npm run dev` and open [the dashboard](http://localhost:3001/admin). For a compiled local build, use `npm run build` and `npm start`.
 
 ## Isolated storefront review

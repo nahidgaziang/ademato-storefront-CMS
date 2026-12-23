@@ -7,7 +7,7 @@ import {
   type FieldAccess,
 } from "payload"
 
-export const minPasswordLength = 12
+export const minPasswordLength = 8
 
 const administrator: Access = ({ req }) => req.user?.role === "administrator"
 
